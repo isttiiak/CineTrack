@@ -28,14 +28,14 @@ function nextDay(d: string): string {
 export function buildIcs(events: CalendarEvent[], now = new Date()): string {
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CineTrack//Upcoming//EN', 'CALSCALE:GREGORIAN',
-    'X-WR-CALNAME:CineTrack upcoming',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CineVisto//Upcoming//EN', 'CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:CineVisto upcoming',
   ];
   for (const e of events) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${e.uid}@cinetrack`,
+      `UID:${e.uid}@cinevisto`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${compactDate(e.date)}`,
       `DTEND;VALUE=DATE:${nextDay(e.date)}`,

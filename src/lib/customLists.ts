@@ -10,7 +10,7 @@ import type { MovieEntry, WatchMeta } from '../types';
 
 export const MAX_LIST_NAME = 40;
 export const MAX_LISTS_PER_ENTRY = 12;
-export const LS_EMPTY_LISTS_KEY = 'cinetrack_empty_lists';
+export const LS_EMPTY_LISTS_KEY = 'cinevisto_empty_lists';
 
 /** Trims, collapses spaces, removes the delimiter `|` and caps length. */
 export function cleanListName(raw: string): string {

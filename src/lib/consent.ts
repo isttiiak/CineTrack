@@ -9,8 +9,8 @@ import { useSyncExternalStore } from 'react';
  *  - The single stored value is the visitor's choice ('on' | 'off'); Settings changes the same value.
  */
 
-const CHOICE_KEY = 'cinetrack_analytics';     // 'on' | 'off'  (key kept from the old opt-out switch)
-const REGION_KEY = 'cinetrack_region';        // last answer from /api/region: '1' (required) | '0'
+const CHOICE_KEY = 'cinevisto_analytics';     // 'on' | 'off'  (key kept from the old opt-out switch)
+const REGION_KEY = 'cinevisto_region';        // last answer from /api/region: '1' (required) | '0'
 
 export type Requirement = 'required' | 'not_required' | 'pending';
 

@@ -5,17 +5,17 @@ import { TASKS, type TaskIO, type TaskName } from '../../api/_aiTasks';
 /**
  * AI for the app, in one place. Two ways to be served:
  *  - own key: the user pasted their own Groq key (Settings → AI). The browser calls Groq directly, so
- *    the key never reaches CineTrack's server, there is no allowance from us and no sign-in is needed;
+ *    the key never reaches CineVisto's server, there is no allowance from us and no sign-in is needed;
  *    Groq's own free-tier limits apply to their key.
- *  - shared: CineTrack's key through /api/ai, for signed-in users, with a small daily allowance.
+ *  - shared: CineVisto's key through /api/ai, for signed-in users, with a small daily allowance.
  * Every feature goes through `runAiTask`, which picks the way and returns the same thing either way.
  */
 
 export { DEFAULT_MODEL };
 
-const KEY_KEY = 'cinetrack_ai_key';        // the user's Groq key: this browser only, never synced or sent to us
-const MODEL_KEY = 'cinetrack_ai_model';
-const CACHE_KEY = 'cinetrack_ai_cache';
+const KEY_KEY = 'cinevisto_ai_key';        // the user's Groq key: this browser only, never synced or sent to us
+const MODEL_KEY = 'cinevisto_ai_model';
+const CACHE_KEY = 'cinevisto_ai_cache';
 
 // ── Settings (reactive) ─────────────────────────────────────────────────────
 

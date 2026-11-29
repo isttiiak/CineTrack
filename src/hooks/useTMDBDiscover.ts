@@ -30,7 +30,7 @@ export interface TMDBDetails {
   duration: string;
 }
 
-export type DiscoverTab = 'trending' | 'movies' | 'tv' | 'soon' | 'top';
+export type DiscoverTab = 'trending' | 'movies' | 'tv' | 'soon' | 'top' | 'awards';
 
 const COUNTRY_CODES: Record<string, string> = {
   US: 'USA', GB: 'UK', FR: 'France', DE: 'Germany', JP: 'Japan',
@@ -201,8 +201,8 @@ export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era 
         return;
       }
 
-      // Top 250 / Curated charts: in rank order, a page at a time (lib/topList).
-      if (tab === 'top') {
+      // Top 250 & Awards curated charts: in rank order, a page at a time (lib/topList).
+      if (tab === 'top' || tab === 'awards') {
         const currentFiltered = topListRef.current;
         if (currentFiltered === null) {
           // Raw chart is still loading or errored in DiscoverPage; wait without starting a duplicate fetch.

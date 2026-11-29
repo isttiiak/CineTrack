@@ -1,4 +1,4 @@
-# CineTrack: project guide
+# CineVisto: project guide
 
 Context for anyone (human or AI) working on this repo. Keep it accurate: update it in the same
 change whenever architecture, data shape, env vars or conventions change.
@@ -28,17 +28,18 @@ api/                    Vercel Functions (files starting with _ are shared code,
                         Relative imports here MUST end in .js (Vercel runs native ES modules); `npm run check:api` verifies it
   tmdb.ts  _tmdb.ts       TMDB proxy: allowlisted paths/params, adds the key server-side
   ratings.ts _ratings.ts  IMDb/RT/Metacritic/Letterboxd ratings via MDBList, OMDb fallback
-  toplist.ts _toplist.ts  GET /api/toplist: the IMDb Top 250 (MDBList list items), CDN 1 day + 6 h memory
+  toplist.ts _toplist.ts  GET /api/toplist: Top 250 (IMDb Films/TV, Letterboxd 250, Sight & Sound) + Awards (Oscars, Cannes, BAFTA, Globes, Emmy Drama), CDN 1 day + 6 h memory
   region.ts _region.ts    country from Vercel's x-vercel-ip-country header → does this visitor need consent?
   ai.ts _ai.ts            POST /api/ai {task, input}: the *shared key* path (signed-in only, daily allowance)
   _aiTasks.ts _groq.ts    pure, shared with the browser: one prompt + input validator + output parser per task; Groq transport + model list
 src/
-  App.tsx               Tabs (Watchlist / Discover / Upcoming), toolbar, dialogs, wiring
+  App.tsx               Multi-page router (`/`, `/watchlist`, `/discover`, `/privacy`), toolbar, dialogs, wiring
   components/
-    discover/           DiscoverPage, DiscoverCard, AddFromDiscoverDialog, LoadMore (infinite scroll footer); ui/VirtualRows (windowed list)
+    discover/           DiscoverPage (Trending, For you, Top 250, Awards, Upcoming [My Schedule + Coming Soon], Movies, TV), DiscoverCard, AddFromDiscoverDialog, LoadMore; ui/VirtualRows
     filters/            SearchBox (tab-row search), FilterBar (dropdown filters + sort)
     import/             ExternalImportDialog (Letterboxd / IMDb CSV & ZIP)
     layout/             Header, UserProfile, PwaStatus (offline chip, "new version" prompt), ConsentBanner
+    pages/              LandingPage (`/`), PrivacyPage (`/privacy`)
     profile/            ProfilePage (Analytics)
     ratings/            RatingsRow, WhereToWatch
     settings/           SettingsPage (full page: Display, Streaming, Import & export, AI, Privacy, App & offline,
@@ -71,7 +72,8 @@ src/
     authDomain.ts signInFlag.ts  which host serves Firebase's sign-in helper (own domain on the iOS home-screen app); "sign-in did not finish" flag
     consent.ts                   analytics consent: region requirement, stored choice, useConsentVersion
     pwa.ts                       service-worker registration, install prompt, update nudge, online state, cache reset
-    localData.ts                 storage keys, wipeLocalDataAndReload / applyPendingWipe (delete-everything)
+    localData.ts                 storage keys (`cinevisto_*`), `migrateLegacyStorage()` (one-time copy from `cinetrack_*`), `wipeLocalDataAndReload` / `applyPendingWipe`
+    router.ts                    zero-dependency History API router (`/`, `/watchlist`, `/discover`, `/privacy`) + legacy query intent forwarding
     sections.ts                  Marvel detection (TMDB production companies) → suggested section
     progress.ts ics.ts analytics.ts utils.ts
   types/index.ts        MovieEntry, WatchMeta, WatchlistState, …
@@ -99,13 +101,13 @@ WatchlistState { entries[], meta: Record<id, WatchMeta>, sectionOrder[], lastMod
 
 ### localStorage keys (per device)
 
-`cinetrack_state_v1` list cache / guest data · `cinetrack_base_v1` last cloud version seen (merge
-base) · `cinetrack_last_uid` · `cinetrack_prefs` display prefs · `cinetrack_theme` ·
-`cinetrack_view` · `cinetrack_ratings_v1` ratings cache (7 days) · `cinetrack_analytics` (`on`/`off`,
-the visitor's usage-statistics choice) · `cinetrack_region` (last `/api/region` answer) ·
-`cinetrack_banner_dismissed_until` · `cinetrack_signin_pending` (a redirect sign-in was started) · `cinetrack_ai_key` (the user's own Groq key) · `cinetrack_ai_model` ·
-`cinetrack_ai_cache` (7 days) · `cinetrack_empty_lists` (locally created empty personal lists before their first title) · `cinetrack_wipe_pending` (transient, see below).
-Everything CineTrack stores starts with `cinetrack_`; keep it that way, the erase function relies on it.
+`cinevisto_state_v1` list cache / guest data · `cinevisto_base_v1` last cloud version seen (merge
+base) · `cinevisto_last_uid` · `cinevisto_prefs` display prefs · `cinevisto_theme` ·
+`cinevisto_view` · `cinevisto_ratings_v1` ratings cache (7 days) · `cinevisto_analytics` (`on`/`off`,
+the visitor's usage-statistics choice) · `cinevisto_region` (last `/api/region` answer) ·
+`cinevisto_banner_dismissed_until` · `cinevisto_signin_pending` (a redirect sign-in was started) · `cinevisto_ai_key` (the user's own Groq key) · `cinevisto_ai_model` ·
+`cinevisto_ai_cache` (7 days) · `cinevisto_empty_lists` (locally created empty personal lists before their first title) · `cinevisto_custom_genres` · `cinevisto_wipe_pending` (transient, see below).
+Everything CineVisto stores starts with `cinevisto_` (with automatic one-time migration from legacy `cinetrack_*` keys in `migrateLegacyStorage()`); keep it that way, the erase function relies on it.
 
 ## Sync (read before touching useWatchlist / useFirestore / merge)
 
@@ -245,7 +247,7 @@ Environment variables (`.env.example`): `VITE_FIREBASE_*` (public), `VITE_RECAPT
   per line; `candidatesFromText`), paste an IMDb/TMDB link or a list **anywhere** in the app,
   Android share target and the desktop **bookmarklet** (Settings) — both open `/?url=&title=`,
   handled by `sharedTextFrom` (links, Letterboxd slugs, cleaned page titles).
-- Import: CineTrack JSON (merge/replace), Letterboxd ZIP/CSV, IMDb CSV, pasted lists — all go
+- Import: CineVisto JSON (merge/replace; legacy CineTrack JSON also supported), Letterboxd ZIP/CSV, IMDb CSV, pasted lists — all go
   through match + review (`ExternalImportDialog`), which flags titles already in the list.
 - Export (`lib/exporters.ts`): **JSON backup v2** = `{ app, version: 2, exportedAt, source,
   summary, titles[], data }` — `titles` are readable self-contained records (details + your data,
@@ -274,7 +276,7 @@ Environment variables (`.env.example`): `VITE_FIREBASE_*` (public), `VITE_RECAPT
   empty date (= unknown).
 - Analytics: `track(event, params)` from `lib/analytics.ts`; no titles, notes or links in params.
   **Consent**: in the EU/EEA, UK and Switzerland nothing is collected until the visitor clicks Allow
-  (`lib/consent.ts`, `ConsentBanner`); elsewhere it is on with an opt-out. One stored value (`cinetrack_analytics`)
+  (`lib/consent.ts`, `ConsentBanner`); elsewhere it is on with an opt-out. One stored value (`cinevisto_analytics`)
   serves both the banner and Settings → Privacy. Until the region is known, nothing is collected.
 - **Sign-in on the iOS home-screen app**: it can't use pop-ups, so it uses `signInWithRedirect`, which keeps its state
   in a hidden iframe on Firebase's `authDomain` (`<project>.firebaseapp.com`). That is a different site from the app, and
@@ -286,15 +288,15 @@ Environment variables (`.env.example`): `VITE_FIREBASE_*` (public), `VITE_RECAPT
   service worker must never answer `/__/*` navigations (`navigateFallbackDenylist`); and the headers are split in
   `vercel.json`: the app keeps `DENY` / `frame-ancestors 'none'` / no nonce, while `/__/auth/*` (Google's own static pages)
   gets `SAMEORIGIN` / `frame-ancestors 'self'` and the helper's fixed nonce (`api/_vercelConfig.test.ts` guards that no
-  path matches both rules). `useAuth` marks a started redirect (`cinetrack_signin_pending`) and, if it comes back with no
+  path matches both rules). `useAuth` marks a started redirect (`cinevisto_signin_pending`) and, if it comes back with no
   result and no user, shows "Sign-in did not finish" instead of failing silently. For a fork: change the rewrite
   destination to your own project's firebaseapp.com, add your redirect URI, then set the flag. `npm run dev|preview`
   mirror the rewrite when `VITE_FIREBASE_AUTH_DOMAIN` is a firebaseapp.com host (Firebase builds the helper URL as
   `https://<authDomain>/…`, so the final hop needs https; test the handler over http by hand).
 - Deleting data (Settings → Delete data): delete-all is an ordinary `mutate` (syncs like any edit). Erase /
   account deletion go through `wipeLocalDataAndReload`: it only sets a flag; `applyPendingWipe()` (first line
-  of `main.tsx`) removes the `cinetrack_*` keys on the next load, so late writes from the dying page can't
-  bring data back. It keeps `cinetrack_analytics` on purpose (a privacy choice must survive an erase). Account
+  of `main.tsx`) removes the `cinevisto_*` (and any legacy `cinetrack_*`) keys on the next load, so late writes from the dying page can't
+  bring data back. It keeps `cinevisto_analytics` on purpose (a privacy choice must survive an erase). Account
   deletion order: `confirmRecentSignIn` (Google pop-up) → `eraseCloudData` (halts sync, deletes both Firestore
   docs) → `deleteAccount` (Auth record) → wipe. Never delete the cloud docs without halting sync first, or a
   queued save recreates them.

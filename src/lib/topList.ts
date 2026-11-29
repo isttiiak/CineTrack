@@ -7,27 +7,78 @@ import { findByImdb, getDetails, itemFromDetails, type TitleDetails, type TmdbKi
 /** The IMDb/curated chart item as /api/toplist serves it (api/_toplist.ts). */
 export interface TopListItem { rank: number; tmdb?: number; imdb: string; title: string; year?: number }
 
-export type ChartId = 'imdb250' | 'imdb250-tv' | 'letterboxd250' | 'oscars';
+export type TopChartId = 'imdb250' | 'imdb250-tv' | 'letterboxd250' | 'sight-and-sound';
+export type AwardChartId = 'oscars' | 'cannes' | 'bafta' | 'golden-globes' | 'emmy-drama';
+export type ChartId = TopChartId | AwardChartId;
 export type TopStatusFilter = 'all' | 'unwatched' | 'inlist' | 'watched';
 export type TopDecade = 'all' | '2020s' | '2010s' | '2000s' | '1990s' | 'classic';
 export type TopErrorCode = 'rate_limit' | 'unconfigured' | 'upstream';
 
 export interface ChartMeta {
   id: ChartId;
+  group: 'top' | 'awards';
   label: string;
   shortLabel: string;
   kind: TmdbKind;
   subtitle: string;
+  accent: string;
+  gradient: string;
 }
 
 export const TOP_CHARTS: readonly ChartMeta[] = [
-  { id: 'imdb250',       label: 'IMDb Top 250',       shortLabel: 'IMDb Films',     kind: 'movie', subtitle: "IMDb's all-time top films, in IMDb's order · refreshed daily" },
-  { id: 'imdb250-tv',    label: 'IMDb Top 250 TV',    shortLabel: 'IMDb TV',        kind: 'tv',    subtitle: "IMDb's all-time top series, in IMDb's order · refreshed daily" },
-  { id: 'letterboxd250', label: 'Letterboxd Top 250', shortLabel: 'Letterboxd 250', kind: 'movie', subtitle: "Letterboxd's highest-rated narrative films · refreshed daily" },
-  { id: 'oscars',        label: 'Oscar Best Picture Winners', shortLabel: 'Oscar Winners', kind: 'movie', subtitle: 'Academy Award Best Picture winners · refreshed daily' },
+  {
+    id: 'imdb250', group: 'top', label: 'IMDb Top 250', shortLabel: 'IMDb Films', kind: 'movie',
+    subtitle: "IMDb's all-time top films, in IMDb's order · refreshed daily",
+    accent: '#fbbf24', gradient: 'linear-gradient(135deg, #d97706 0%, #fbbf24 100%)',
+  },
+  {
+    id: 'imdb250-tv', group: 'top', label: 'IMDb Top 250 TV', shortLabel: 'IMDb TV', kind: 'tv',
+    subtitle: "IMDb's all-time top series, in IMDb's order · refreshed daily",
+    accent: '#38bdf8', gradient: 'linear-gradient(135deg, #0284c7 0%, #38bdf8 100%)',
+  },
+  {
+    id: 'letterboxd250', group: 'top', label: 'Letterboxd Top 250', shortLabel: 'Letterboxd 250', kind: 'movie',
+    subtitle: "Letterboxd's highest-rated narrative films · refreshed daily",
+    accent: '#34d399', gradient: 'linear-gradient(135deg, #059669 0%, #34d399 100%)',
+  },
+  {
+    id: 'sight-and-sound', group: 'top', label: 'Sight & Sound Greatest Films', shortLabel: 'Sight & Sound', kind: 'movie',
+    subtitle: 'BFI Sight & Sound 2022 Critics’ Poll greatest films of all time · refreshed daily',
+    accent: '#f472b6', gradient: 'linear-gradient(135deg, #c42d88 0%, #f472b6 100%)',
+  },
 ];
 
-export const chartMetaOf = (id: ChartId): ChartMeta => TOP_CHARTS.find((c) => c.id === id) ?? TOP_CHARTS[0];
+export const AWARD_CHARTS: readonly ChartMeta[] = [
+  {
+    id: 'oscars', group: 'awards', label: 'Oscar Best Picture Winners', shortLabel: 'Oscar Winners', kind: 'movie',
+    subtitle: 'Academy Award Best Picture winners across cinema history · refreshed daily',
+    accent: '#fbbf24', gradient: 'linear-gradient(135deg, #ca8a04 0%, #fde047 100%)',
+  },
+  {
+    id: 'cannes', group: 'awards', label: "Cannes Palme d'Or Winners", shortLabel: "Cannes Palme d'Or", kind: 'movie',
+    subtitle: "Festival de Cannes Palme d'Or winners · refreshed daily",
+    accent: '#f59e0b', gradient: 'linear-gradient(135deg, #b45309 0%, #fbbf24 100%)',
+  },
+  {
+    id: 'bafta', group: 'awards', label: 'BAFTA Best Film Winners', shortLabel: 'BAFTA Best Film', kind: 'movie',
+    subtitle: 'British Academy Film Award Best Film winners · refreshed daily',
+    accent: '#a78bfa', gradient: 'linear-gradient(135deg, #7c3aed 0%, #a78bfa 100%)',
+  },
+  {
+    id: 'golden-globes', group: 'awards', label: 'Golden Globes Best Motion Picture', shortLabel: 'Golden Globes', kind: 'movie',
+    subtitle: 'Golden Globe Best Motion Picture winners · refreshed daily',
+    accent: '#fb7185', gradient: 'linear-gradient(135deg, #e11d48 0%, #fb7185 100%)',
+  },
+  {
+    id: 'emmy-drama', group: 'awards', label: 'Emmy Outstanding Drama Series', shortLabel: 'Emmy Drama', kind: 'tv',
+    subtitle: 'Primetime Emmy Award Outstanding Drama Series winners · refreshed daily',
+    accent: '#60a5fa', gradient: 'linear-gradient(135deg, #2563eb 0%, #60a5fa 100%)',
+  },
+];
+
+export const ALL_CHARTS: readonly ChartMeta[] = [...TOP_CHARTS, ...AWARD_CHARTS];
+
+export const chartMetaOf = (id: ChartId): ChartMeta => ALL_CHARTS.find((c) => c.id === id) ?? TOP_CHARTS[0];
 
 export const TOP_PAGE_SIZE = 24;
 export const JUMP_RANKS = [1, 51, 101, 151, 201] as const;

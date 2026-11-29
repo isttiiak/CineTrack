@@ -19,7 +19,7 @@ export interface ImportCandidate {
 
 export type ExportKind =
   | 'letterboxd-watched' | 'letterboxd-ratings' | 'letterboxd-diary' | 'letterboxd-watchlist'
-  | 'imdb' | 'cinetrack' | 'generic';
+  | 'imdb' | 'cinevisto' | 'generic';
 
 /** RFC 4180 CSV: quoted fields, escaped quotes (""), commas and newlines inside quotes, CRLF or LF. */
 export function parseCsv(text: string): string[][] {
@@ -60,7 +60,7 @@ export function detectKind(headers: string[], fileName = ''): ExportKind {
     return 'letterboxd-watched';
   }
   if (has('const') || h.some((x) => x === 'your rating' || x === 'title type')) return 'imdb';
-  if (has('title', 'status', 'my rating', 'tmdb id')) return 'cinetrack';
+  if (has('title', 'status', 'my rating', 'tmdb id')) return 'cinevisto';
   return 'generic';
 }
 
@@ -123,7 +123,7 @@ export function candidatesFrom(rows: string[][], fileName = ''): { kind: ExportK
         rating,
         watchedOn: isoDate(get(row, 'date rated')),
       });
-    } else if (kind === 'cinetrack') {
+    } else if (kind === 'cinevisto') {
       // Our own spreadsheet export: keep status, rating, date and the exact TMDB id.
       const title = get(row, 'title');
       if (!title) continue;

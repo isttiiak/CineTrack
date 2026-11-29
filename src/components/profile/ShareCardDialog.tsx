@@ -14,7 +14,7 @@ interface Props {
 }
 
 /**
- * Generates a 1080x1350 CineTrack Wrapped / Taste Card PNG completely inside the browser
+ * Generates a 1080x1350 CineVisto Wrapped / Taste Card PNG completely inside the browser
  * so users can preview, download, or share it without sending any data to a server.
  */
 export function ShareCardDialog({ open, onClose, stats, period, userName }: Props) {
@@ -68,7 +68,7 @@ export function ShareCardDialog({ open, onClose, stats, period, userName }: Prop
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{period === 'all' ? 'Shareable taste card' : `CineTrack Wrapped · ${period}`}</DialogTitle>
+          <DialogTitle>{period === 'all' ? 'Shareable taste card' : `CineVisto Wrapped · ${period}`}</DialogTitle>
           <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
             Generated locally in your browser — nothing is uploaded.
           </p>

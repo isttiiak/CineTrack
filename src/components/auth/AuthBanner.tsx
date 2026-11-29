@@ -6,7 +6,7 @@ interface Props {
   onSignIn: () => void;
 }
 
-const KEY = 'cinetrack_banner_dismissed_until';
+const KEY = 'cinevisto_banner_dismissed_until';
 const SNOOZE_DAYS = 14;
 
 function isSnoozed(): boolean {

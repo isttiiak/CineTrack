@@ -113,7 +113,7 @@ describe('export and import', () => {
 
   it('spreadsheet import keeps a year or month as written', () => {
     const rows = parseCsv('Title,Status,My Rating,TMDB ID,Watched On\nA,Watched,8,1,2019\nB,Watched,,2,2024-03\nC,Watched,,3,2024-03-14\n');
-    const { candidates } = candidatesFrom(rows, 'cinetrack.csv');
+    const { candidates } = candidatesFrom(rows, 'cinevisto.csv');
     expect(candidates.map((c) => c.watchedOn)).toEqual(['2019', '2024-03', '2024-03-14']);
   });
 });

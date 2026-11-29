@@ -3,7 +3,7 @@
  * dropped it, or the user backed out at Google) can be told to the user instead of failing silently.
  * Kept in localStorage: the page is replaced by the redirect, so memory and sessionStorage don't survive it.
  */
-const KEY = 'cinetrack_signin_pending';
+const KEY = 'cinevisto_signin_pending';
 const TTL_MS = 15 * 60_000;
 
 export function markSignInPending(now = Date.now()): void {

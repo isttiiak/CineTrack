@@ -29,7 +29,7 @@ describe('JSON backup (version 2)', () => {
   const out = buildJsonExport(state, { now: new Date('2026-11-13T10:00:00Z'), source: 'https://example.app' });
 
   it('has a summary and readable, self-contained titles', () => {
-    expect(out).toMatchObject({ app: 'cinetrack', version: EXPORT_VERSION, exportedAt: '2026-11-13T10:00:00.000Z', source: 'https://example.app' });
+    expect(out).toMatchObject({ app: 'cinevisto', version: EXPORT_VERSION, exportedAt: '2026-11-13T10:00:00.000Z', source: 'https://example.app' });
     expect(out.summary).toEqual({ titles: 3, movies: 2, series: 1, planToWatch: 1, watching: 1, watched: 1, rated: 1 });
     expect(out.titles[0]).toEqual({
       title: 'Inception', year: 2010, type: 'movie', status: 'watched', myRating: 9, watchedOn: '2024-01-28',
@@ -68,7 +68,7 @@ describe('CSV', () => {
     expect(csvCell(null)).toBe('');
   });
 
-  it('spreadsheet export parses back with every field, and re-imports as CineTrack data', () => {
+  it('spreadsheet export parses back with every field, and re-imports as CineVisto data', () => {
     const text = buildSpreadsheetCsv(state);
     expect(text.startsWith('﻿')).toBe(true);
     const rows = parseCsv(text);
@@ -77,8 +77,8 @@ describe('CSV', () => {
     expect(rows[2][0]).toBe('Shōgun, "Part 1"');
     expect(rows[2][6]).toBe('S1E4');
 
-    const { kind, candidates } = candidatesFrom(rows, 'cinetrack.csv');
-    expect(kind).toBe('cinetrack');
+    const { kind, candidates } = candidatesFrom(rows, 'cinevisto.csv');
+    expect(kind).toBe('cinevisto');
     expect(candidates.map((c) => [c.title, c.status, c.rating, c.watchedOn, c.tmdbRef?.id, c.imdbId])).toEqual([
       ['Inception', 'watched', 9, '2024-01-28', 27205, 'tt1375666'],
       ['Shōgun, "Part 1"', 'watching', undefined, undefined, 126308, undefined],

@@ -3,7 +3,7 @@ import { ChevronDown, X, Plus, Check } from 'lucide-react';
 import { GENRES } from '@/lib/utils';
 import { getLocalStorage, setLocalStorage } from '@/hooks/useLocalStorage';
 
-const LS_CUSTOM_GENRES_KEY = 'cinetrack_custom_genres';
+const LS_CUSTOM_GENRES_KEY = 'cinevisto_custom_genres';
 
 interface Props {
   value: string;

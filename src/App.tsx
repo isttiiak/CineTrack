@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Plus, ArrowUp, Compass, List, CheckSquare, LayoutGrid, Rows3, CalendarClock, Moon, Trophy, BarChart3, Settings as SettingsIcon, Download, BookmarkCheck, ListPlus, ClipboardPaste } from 'lucide-react';
+import { Plus, ArrowUp, Compass, List, CheckSquare, LayoutGrid, Rows3, CalendarClock, Moon, Trophy, Award, BarChart3, Settings as SettingsIcon, Download, BookmarkCheck, ListPlus, ClipboardPaste, ShieldCheck } from 'lucide-react';
 import { CommandPalette, type CommandItem } from '@/components/ui/command-palette';
 import { useAuth } from '@/hooks/useAuth';
 import { saveUserProfile } from '@/lib/firestore';
@@ -28,6 +28,9 @@ import { BulkActionBar } from '@/components/ui/bulk-action-bar';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ImportDialog } from '@/components/ui/import-dialog';
 import type { ImportSource } from '@/components/import/ExternalImportDialog';
+import type { DiscoverViewTab, UpcomingSubTab } from '@/components/discover/DiscoverPage';
+import { LandingPage } from '@/components/pages/LandingPage';
+import { PrivacyPage } from '@/components/pages/PrivacyPage';
 import { ToastContainer } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
 import { SECTION_COLORS, SECTION_EMOJIS, cn } from '@/lib/utils';
@@ -37,25 +40,24 @@ import { TonightDialog } from '@/components/watchlist/TonightDialog';
 import { defaultRegion, getRatings, TMDB_GENRES } from '@/lib/titleData';
 import { fetchTMDBDetails, TMDB_IMG } from '@/hooks/useTMDBDiscover';
 import type { CollectionPart } from '@/lib/collections';
-import { parseTitleLink, sharedTextFrom } from '@/lib/links';
+import { parseTitleLink } from '@/lib/links';
 import { countryOptions, hasCountry } from '@/lib/countries';
+import { navigate, resolveRouteIntent, useRoute, type AppRoute } from '@/lib/router';
+import { isStandalone } from '@/lib/pwa';
 import type { FilterState, MovieEntry, WatchMeta, WatchStatus, ViewMode, WatchlistState } from '@/types';
 
 // Code-split: these load when first needed, which keeps the first paint small.
 const SettingsPage = lazy(() => import('@/components/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const ProfilePage = lazy(() => import('@/components/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const DiscoverPage = lazy(() => import('@/components/discover/DiscoverPage').then((m) => ({ default: m.DiscoverPage })));
-const UpcomingPage = lazy(() => import('@/components/upcoming/UpcomingPage').then((m) => ({ default: m.UpcomingPage })));
 const ExternalImportDialog = lazy(() => import('@/components/import/ExternalImportDialog').then((m) => ({ default: m.ExternalImportDialog })));
 
 function PageLoading() {
   return <div className="py-20 text-center text-sm" style={{ color: 'var(--text-muted)' }} role="status">Loading…</div>;
 }
 
-type Tab = 'watchlist' | 'discover' | 'upcoming';
-
 const EMPTY_FILTERS: FilterState = { query: '', section: '', country: '', type: '', status: '', platform: '', sort: '' };
-const MAX_IMPORT_BYTES = 5 * 1024 * 1024;          // CineTrack JSON backups
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;          // CineVisto JSON backups
 const MAX_EXTERNAL_IMPORT_BYTES = 25 * 1024 * 1024; // Letterboxd .zip / IMDb .csv exports
 
 const num = (v: string, fallback: number) => { const n = parseFloat(v); return Number.isFinite(n) ? n : fallback; };
@@ -81,9 +83,12 @@ export default function App() {
     flush, lastSync, syncStatus,
   } = useWatchlist(uid);
 
+  const { route, pathname, search } = useRoute();
+  const explicitHomeRef = useRef(false);
+  const autoRoutedRef = useRef(false);
   const { toasts, addToast, removeToast } = useToast();
   const { glowRef, pulse } = useCursorGlow();
-  const [view, setView] = useLocalStorage<ViewMode>('cinetrack_view', 'grid');
+  const [view, setView] = useLocalStorage<ViewMode>('cinevisto_view', 'grid');
   const { prefs, setPref, resetPrefs } = usePreferences();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'ai' | undefined>();
@@ -92,7 +97,8 @@ export default function App() {
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [discoverQuery, setDiscoverQuery] = useState('');
   const [shareIntent, setShareIntent] = useState(false);
-  const [discoverStart, setDiscoverStart] = useState<'trending' | 'soon' | 'top'>('trending');
+  const [discoverStart, setDiscoverStart] = useState<DiscoverViewTab>('trending');
+  const [upcomingStart, setUpcomingStart] = useState<UpcomingSubTab>('schedule');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const region = prefs.region || defaultRegion();
   const [modalOpen, setModalOpen] = useState(false);
@@ -106,7 +112,6 @@ export default function App() {
   const openAiSettings = useCallback(() => { setSettingsTab('ai'); setSettingsOpen(true); }, []);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<Tab>('watchlist');
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [emptyLists, setEmptyLists] = useLocalStorage<string[]>(LS_EMPTY_LISTS_KEY, []);
@@ -118,6 +123,15 @@ export default function App() {
   // The import dialog loads on first use and stays mounted afterwards so its close animation still plays.
   const importSeen = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  const goTo = useCallback((target: AppRoute, opts?: { discoverTab?: DiscoverViewTab; upcomingMode?: UpcomingSubTab; explicitHome?: boolean }) => {
+    if (opts?.explicitHome) explicitHomeRef.current = true;
+    if (opts?.discoverTab) setDiscoverStart(opts.discoverTab);
+    if (opts?.upcomingMode) setUpcomingStart(opts.upcomingMode);
+    setSelectMode(false);
+    setSelectedIds(new Set());
+    navigate(target);
+  }, []);
 
   useEffect(() => {
     if (user) saveUserProfile(user).catch(() => {});
@@ -131,24 +145,31 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signInFailed]);
 
-  // Android "Share → CineTrack" (Web Share Target) and plain ?url= links open Discover with the
-  // shared title; an IMDb/TMDB link opens its add dialog straight away.
+  // Android "Share → CineVisto" (Web Share Target), bookmarklet ?url= links, and legacy ?tab= links
+  // forward cleanly to /discover with the right sub-tab or search query.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    // App shortcuts (manifest.json) open a tab directly: /?tab=discover
-    const tab = params.get('tab');
-    if (tab === 'discover' || tab === 'upcoming') {
-      window.history.replaceState(null, '', window.location.pathname);
-      setActiveTab(tab);
-      return;
+    const intent = resolveRouteIntent(pathname, search);
+    if (!intent) return;
+    if (intent.discoverTab) setDiscoverStart(intent.discoverTab);
+    if (intent.upcomingMode) setUpcomingStart(intent.upcomingMode);
+    if (intent.sharedQuery) {
+      setDiscoverQuery(intent.sharedQuery);
+      setShareIntent(true);
     }
-    const shared = sharedTextFrom(params);
-    if (!shared) return;
-    window.history.replaceState(null, '', window.location.pathname);
-    setActiveTab('discover');
-    setDiscoverQuery(shared);
-    setShareIntent(true);
-  }, []);
+    navigate(intent.target, { replace: true });
+  }, [pathname, search]);
+
+  // Auto-route returning signed-in or installed PWA users from `/` → `/watchlist` on initial load,
+  // while keeping `/` accessible whenever they click the Home / About link.
+  useEffect(() => {
+    if (loading || !initialised || autoRoutedRef.current) return;
+    if (route === '/' && !explicitHomeRef.current && !resolveRouteIntent(pathname, search)) {
+      if (user || isStandalone()) {
+        autoRoutedRef.current = true;
+        navigate('/watchlist', { replace: true });
+      }
+    }
+  }, [loading, initialised, route, pathname, search, user]);
 
   // Paste anywhere (outside a text field): an IMDb/TMDB link opens that title ready to add; a list
   // of several lines opens "Add a list of titles" with it.
@@ -162,7 +183,9 @@ export default function App() {
       if (lines.length >= 2) { e.preventDefault(); openPasteList(text); return; }
       if (parseTitleLink(text)) {
         e.preventDefault();
-        setActiveTab('discover'); setDiscoverQuery(text); setShareIntent(true);
+        setDiscoverQuery(text);
+        setShareIntent(true);
+        navigate('/discover');
       }
     };
     document.addEventListener('paste', onPaste);
@@ -181,13 +204,13 @@ export default function App() {
       }
       if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
-        if (activeTab === 'upcoming') setActiveTab('watchlist');
+        if (route !== '/watchlist' && route !== '/discover') navigate('/watchlist');
         requestAnimationFrame(() => { searchRef.current?.focus(); searchRef.current?.select(); });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeTab]);
+  }, [route]);
 
   useEffect(() => {
     const handler = () => setShowScrollTop(window.scrollY > 300);
@@ -196,9 +219,13 @@ export default function App() {
   }, []);
 
   // ── Auth ────────────────────────────────────────────────────────────────
-  const handleSignIn = async () => {
+  const handleSignIn = async (redirectToWatchlist = false) => {
     try {
-      if (await signIn()) { addToast('Signed in — syncing your list', 'success'); track('sign_in'); }
+      if (await signIn()) {
+        addToast('Signed in — syncing your list', 'success');
+        track('sign_in');
+        if (redirectToWatchlist) navigate('/watchlist');
+      }
     } catch {
       addToast('Sign-in failed. Check pop-up blockers and try again.', 'error');
     }
@@ -282,7 +309,7 @@ export default function App() {
   // ── Deleting data (Settings → Delete data) ──────────────────────────────
   const handleSelectToDelete = () => {
     setSettingsOpen(false);
-    setActiveTab('watchlist');
+    navigate('/watchlist');
     setSelectMode(true);
     addToast('Tap the titles to delete, then choose Delete', 'info');
   };
@@ -322,7 +349,7 @@ export default function App() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    // Letterboxd / IMDb exports go through matching + review; JSON is a CineTrack backup.
+    // Letterboxd / IMDb exports go through matching + review; JSON is a CineVisto backup.
     if (/\.(csv|zip)$/i.test(file.name)) {
       if (file.size > MAX_EXTERNAL_IMPORT_BYTES) { addToast('File is too large (max 25 MB)', 'error'); return; }
       setImportSource({ kind: 'file', file });
@@ -333,7 +360,7 @@ export default function App() {
     reader.onload = () => {
       const parsed = parseImport(String(reader.result ?? ''));
       if (parsed) setPendingImport(parsed);
-      else addToast('Not a valid CineTrack export', 'error');
+      else addToast('Not a valid CineVisto export', 'error');
     };
     reader.onerror = () => addToast('Could not read file', 'error');
     reader.readAsText(file);
@@ -524,11 +551,11 @@ export default function App() {
       group: 'Personal lists',
       keywords: 'personal sub watchlist collection',
       icon: <BookmarkCheck className="h-4 w-4" />,
-      run: () => { setActiveTab('watchlist'); setActiveList(l.name); },
+      run: () => { goTo('/watchlist'); setActiveList(l.name); },
     })),
     {
       id: 'new-list', label: 'New personal list', group: 'Personal lists', keywords: 'create vacation sub watchlist',
-      icon: <ListPlus className="h-4 w-4" />, run: () => { setActiveTab('watchlist'); setListNameModal({ mode: 'create' }); },
+      icon: <ListPlus className="h-4 w-4" />, run: () => { goTo('/watchlist'); setListNameModal({ mode: 'create' }); },
     },
     {
       id: 'tonight', label: 'What should I watch tonight? (Quick Pick / AI)', group: 'Actions', keywords: 'random roll picker time budget',
@@ -553,19 +580,23 @@ export default function App() {
     },
     {
       id: 'tab-watchlist', label: 'Go to Watchlist', group: 'Navigate', keywords: 'home my list',
-      icon: <List className="h-4 w-4" />, run: () => { setActiveTab('watchlist'); setActiveList(''); },
+      icon: <List className="h-4 w-4" />, run: () => { goTo('/watchlist'); setActiveList(''); },
     },
     {
       id: 'tab-discover', label: 'Go to Discover', group: 'Navigate', keywords: 'trending movies tv explore',
-      icon: <Compass className="h-4 w-4" />, run: () => { setDiscoverStart('trending'); setActiveTab('discover'); },
+      icon: <Compass className="h-4 w-4" />, run: () => goTo('/discover', { discoverTab: 'trending' }),
     },
     {
-      id: 'tab-top250', label: 'Open IMDb Top 250', group: 'Navigate', keywords: 'discover chart best films',
-      icon: <Trophy className="h-4 w-4" />, run: () => { setDiscoverStart('top'); setActiveTab('discover'); },
+      id: 'tab-top250', label: 'Open Top 250 Charts', group: 'Navigate', keywords: 'discover imdb letterboxd sight sound best films',
+      icon: <Trophy className="h-4 w-4" />, run: () => goTo('/discover', { discoverTab: 'top' }),
     },
     {
-      id: 'tab-upcoming', label: 'Go to Upcoming', group: 'Navigate', keywords: 'episodes calendar releases',
-      icon: <CalendarClock className="h-4 w-4" />, run: () => setActiveTab('upcoming'),
+      id: 'tab-awards', label: 'Open Awards (Oscars, Cannes, BAFTA, Globes, Emmys)', group: 'Navigate', keywords: 'awards oscars palme bafta golden globes emmy',
+      icon: <Award className="h-4 w-4" />, run: () => goTo('/discover', { discoverTab: 'awards' }),
+    },
+    {
+      id: 'tab-upcoming', label: 'Go to Upcoming (Schedule & Coming Soon)', group: 'Navigate', keywords: 'episodes calendar releases schedule',
+      icon: <CalendarClock className="h-4 w-4" />, run: () => goTo('/discover', { discoverTab: 'upcoming', upcomingMode: 'schedule' }),
     },
     {
       id: 'analytics', label: 'Open Analytics & Wrapped', group: 'Navigate', keywords: 'stats profile share card wrapped',
@@ -575,15 +606,19 @@ export default function App() {
       id: 'settings', label: 'Open Settings', group: 'Navigate', keywords: 'preferences ai backup privacy',
       icon: <SettingsIcon className="h-4 w-4" />, run: () => { setSettingsTab(undefined); setSettingsOpen(true); },
     },
+    {
+      id: 'privacy', label: 'Privacy Policy & Terms', group: 'Navigate', keywords: 'legal terms privacy',
+      icon: <ShieldCheck className="h-4 w-4" />, run: () => goTo('/privacy'),
+    },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [customLists, view]);
+  ], [customLists, view, goTo]);
 
   if (loading || !initialised) {
     return (
       <div className="app-bg flex h-screen items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-          <span className="text-sm" style={{ color: 'var(--text-muted)' }}>Loading CineTrack…</span>
+          <span className="text-sm" style={{ color: 'var(--text-muted)' }}>Loading CineVisto…</span>
         </div>
       </div>
     );
@@ -616,22 +651,37 @@ export default function App() {
     );
   };
 
-  const tabBtn = (tab: Tab, icon: React.ReactNode, label: string) => (
-    <button
-      onClick={() => { if (tab === 'discover') setDiscoverStart('trending'); setActiveTab(tab); exitSelect(); }}
-      title={label}
-      aria-label={label}
-      aria-pressed={activeTab === tab}
-      className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
-      style={{
-        background: activeTab === tab ? 'var(--bg-surface)' : 'transparent',
-        color: activeTab === tab ? 'var(--text-primary)' : 'var(--text-muted)',
-        boxShadow: activeTab === tab ? '0 1px 4px rgba(0,0,0,0.3)' : 'none',
-      }}
-    >
-      {icon} <span className={activeTab === tab ? '' : 'hidden min-[480px]:inline'}>{label}</span>
-    </button>
-  );
+  const isAppRoute = route === '/watchlist' || route === '/discover';
+  const navBtn = (target: '/watchlist' | '/discover', icon: React.ReactNode, label: string, accent: string) => {
+    const active = route === target;
+    return (
+      <button
+        onClick={() => goTo(target, target === '/discover' ? { discoverTab: 'trending' } : undefined)}
+        title={label}
+        aria-label={label}
+        aria-current={active ? 'page' : undefined}
+        className="relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+        style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}
+      >
+        {active && (
+          <motion.span
+            layoutId="app-nav-pill"
+            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+            className="absolute inset-0 rounded-lg"
+            style={{
+              background: 'var(--bg-surface)',
+              border: `1px solid color-mix(in srgb, ${accent} 45%, var(--border-subtle))`,
+              boxShadow: `0 2px 10px color-mix(in srgb, ${accent} 22%, rgba(0,0,0,0.35))`,
+            }}
+          />
+        )}
+        <span className="relative z-10 flex items-center gap-1.5">
+          <span style={{ color: active ? accent : undefined }}>{icon}</span>
+          <span>{label}</span>
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div className="app-bg relative min-h-screen">
@@ -639,210 +689,240 @@ export default function App() {
       <div ref={glowRef} className={cn('pointer-events-none fixed inset-0 z-0', !prefs.cursorGlow && 'hidden')} />
 
       <div className="relative z-10">
-        <Header
-          state={state}
-          user={user}
-          lastSync={lastSync}
-          syncStatus={syncStatus}
-          cloudError={cloudError}
-          onSignIn={handleSignIn}
-          onSignOut={handleSignOut}
-          onSettings={() => { setSettingsTab(undefined); setSettingsOpen(true); }}
-          onProfile={() => setProfileOpen(true)}
-          onForceSync={handleForceSync}
-          onRetrySync={retrySync}
-        />
+        {route === '/' && (
+          <LandingPage
+            user={user}
+            entryCount={state.entries.length}
+            onStartGuest={() => goTo('/watchlist')}
+            onSignIn={() => void handleSignIn(true)}
+            onExploreDiscover={() => goTo('/discover', { discoverTab: 'trending' })}
+            onOpenPrivacy={() => goTo('/privacy')}
+          />
+        )}
 
-        <main className="mx-auto max-w-7xl px-4 py-6">
-          {!user && <AuthBanner onSignIn={handleSignIn} />}
+        {route === '/privacy' && (
+          <PrivacyPage
+            onBack={() => goTo(user || state.entries.length > 0 ? '/watchlist' : '/', { explicitHome: !(user || state.entries.length > 0) })}
+            onGoWatchlist={() => goTo('/watchlist')}
+            onGoDiscover={() => goTo('/discover', { discoverTab: 'trending' })}
+          />
+        )}
 
-          {/* Row 1: tabs · search (applies to the active tab) · actions */}
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <div className="flex flex-shrink-0 gap-1 rounded-xl p-1" style={{ background: 'var(--bg-elevated)' }}>
-              {tabBtn('watchlist', <List className="h-3.5 w-3.5" />, 'Watchlist')}
-              {tabBtn('discover', <Compass className="h-3.5 w-3.5" />, 'Discover')}
-              {tabBtn('upcoming', <CalendarClock className="h-3.5 w-3.5" />, 'Upcoming')}
-            </div>
-
-            {activeTab !== 'upcoming' && (
-              <SearchBox
-                ref={searchRef}
-                mode={activeTab}
-                value={activeTab === 'watchlist' ? query : discoverQuery}
-                onChange={(v) => activeTab === 'watchlist' ? setFilters((f) => ({ ...f, query: v })) : setDiscoverQuery(v)}
-                matchCount={activeTab === 'watchlist' && parsedQuery.hasCriteria ? groups.reduce((n, g) => n + g.entries.length, 0) : null}
-                onAskAi={prefs.aiFeatures ? handleAiFilter : undefined}
-                aiBusy={aiFilterBusy}
-                className="order-last w-full sm:order-none sm:w-auto sm:flex-1"
-              />
-            )}
-
-            {activeTab === 'watchlist' && (
-              <div className="ml-auto flex items-center gap-2 sm:ml-0">
-                <button
-                  onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
-                  aria-label={selectMode ? 'Done selecting' : 'Select entries'}
-                  title={selectMode ? 'Done selecting' : 'Select entries'}
-                  className="flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors"
-                  style={{
-                    color: selectMode ? 'var(--accent-text)' : 'var(--text-muted)',
-                    borderColor: selectMode ? 'var(--accent)' : 'var(--border-subtle)',
-                    background: selectMode ? 'color-mix(in srgb, var(--accent) 10%, transparent)' : 'transparent',
-                  }}
-                >
-                  <CheckSquare className="h-3.5 w-3.5" /> <span className={selectMode ? '' : 'hidden min-[420px]:inline'}>{selectMode ? 'Done' : 'Select'}</span>
-                </button>
-                <button
-                  onClick={() => setTonightOpen(true)}
-                  aria-label="What should I watch tonight?" title="What should I watch tonight?"
-                  className="flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors hover:bg-[var(--bg-hover)]"
-                  style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
-                >
-                  <Moon className="h-3.5 w-3.5" /> <span className="hidden min-[420px]:inline">Tonight</span>
-                </button>
-                <Button onClick={openAdd} size="sm" className="h-9 gap-1.5">
-                  <Plus className="h-4 w-4" /> Add
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {activeTab === 'discover' && (
-            <Suspense fallback={<PageLoading />}>
-            <DiscoverPage
-              existingEntries={state.entries}
-              meta={state.meta}
-              sections={navSections}
-              search={discoverQuery}
-              region={region}
-              myServices={prefs.myServices}
-              openFirstResult={shareIntent}
-              onOpenedFirstResult={() => setShareIntent(false)}
-              onEdit={openEdit}
-              signedIn={!!user}
-              aiEnabled={prefs.aiFeatures}
-              onSignIn={handleSignIn}
-              onOpenAiSettings={openAiSettings}
-              initialTab={discoverStart}
-              hideListed={prefs.hideListedInDiscover}
-              onHideListedChange={(v) => setPref('hideListedInDiscover', v)}
-              movieEra={prefs.discoverMovieEra}
-              tvEra={prefs.discoverTvEra}
-              onMovieEraChange={(e) => setPref('discoverMovieEra', e)}
-              onTvEraChange={(e) => setPref('discoverTvEra', e)}
-              onAdd={(entryData, metaData) => {
-                addEntry(entryData, metaData);
-                addToast(`Added to watchlist${metaData.status && metaData.status !== 'plan' ? ` as ${metaData.status}` : ''}`, 'success');
-                track('watchlist_entry_added', { source: 'discover', type: entryData.type, status: metaData.status ?? 'plan' });
-                pulse();
-              }}
+        {isAppRoute && (
+          <>
+            <Header
+              state={state}
+              user={user}
+              lastSync={lastSync}
+              syncStatus={syncStatus}
+              cloudError={cloudError}
+              onSignIn={() => void handleSignIn(false)}
+              onSignOut={handleSignOut}
+              onSettings={() => { setSettingsTab(undefined); setSettingsOpen(true); }}
+              onProfile={() => setProfileOpen(true)}
+              onForceSync={handleForceSync}
+              onRetrySync={retrySync}
+              onBrandClick={() => goTo('/watchlist')}
             />
-            </Suspense>
-          )}
 
-          {activeTab === 'upcoming' && (
-            <Suspense fallback={<PageLoading />}>
-            <UpcomingPage
-              entries={state.entries}
-              meta={state.meta}
-              onOpen={(id) => setDrawerId(id)}
-              onResolved={(id, tmdbId) => {
-                // Pin the rating source first: a looked-up id must not relabel an IMDb score as TMDB.
-                const e = state.entries.find((x) => x.id === id);
-                updateEntry(id, { tmdbId, ratingSource: e?.ratingSource ?? 'imdb' });
-              }}
-              onBrowseComingSoon={() => { setDiscoverStart('soon'); setActiveTab('discover'); exitSelect(); }}
-              onExported={(n) => addToast(`Calendar file with ${n} date${n === 1 ? '' : 's'} downloaded`, 'success')}
-            />
-            </Suspense>
-          )}
+            <main className="mx-auto max-w-7xl px-4 py-6">
+              {!user && <AuthBanner onSignIn={() => void handleSignIn(false)} />}
 
-          {activeTab === 'watchlist' && (
-            <div className="pb-24">
-              <CustomListsBar
-                lists={customLists}
-                activeList={effectiveList}
-                totalCount={state.entries.length}
-                onSelect={setActiveList}
-                onCreate={() => setListNameModal({ mode: 'create' })}
-                onPickTitles={(name) => setPickListName(name)}
-                onRename={(name) => setListNameModal({ mode: 'rename', current: name })}
-                onDelete={(name) => setPendingDeleteList(name)}
-              />
+              {/* Row 1: primary routes · search (applies to the active route) · actions */}
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <nav aria-label="Primary" className="flex flex-shrink-0 gap-1 rounded-xl border p-1" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  {navBtn('/watchlist', <List className="h-3.5 w-3.5" />, 'Watchlist', '#ea5fae')}
+                  {navBtn('/discover', <Compass className="h-3.5 w-3.5" />, 'Discover', '#67e8f9')}
+                </nav>
 
-              {/* Row 2: filters + sort + layout */}
-              <div className="mb-5">
-                <FilterBar filters={{ ...filters, country: activeCountry }} onChange={setFilters} sections={navSections} sectionCounts={sectionCounts} total={filtered.length} countries={countries}>
-                  <div className="ml-auto flex flex-shrink-0 rounded-lg border p-0.5" style={{ borderColor: 'var(--border-subtle)' }} role="group" aria-label="Layout">
-                    {([['grid', LayoutGrid, 'Grid view'], ['list', Rows3, 'List view']] as const).map(([mode, Icon, label]) => (
-                      <button
-                        key={mode}
-                        onClick={() => setView(mode)}
-                        aria-pressed={view === mode}
-                        title={label}
-                        aria-label={label}
-                        className={cn('rounded-md p-1.5 transition-colors', view === mode ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]')}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                      </button>
-                    ))}
+                <SearchBox
+                  ref={searchRef}
+                  mode={route === '/watchlist' ? 'watchlist' : 'discover'}
+                  value={route === '/watchlist' ? query : discoverQuery}
+                  onChange={(v) => route === '/watchlist' ? setFilters((f) => ({ ...f, query: v })) : setDiscoverQuery(v)}
+                  matchCount={route === '/watchlist' && parsedQuery.hasCriteria ? groups.reduce((n, g) => n + g.entries.length, 0) : null}
+                  onAskAi={prefs.aiFeatures ? handleAiFilter : undefined}
+                  aiBusy={aiFilterBusy}
+                  className="order-last w-full sm:order-none sm:w-auto sm:flex-1"
+                />
+
+                {route === '/watchlist' && (
+                  <div className="ml-auto flex items-center gap-2 sm:ml-0">
+                    <button
+                      onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
+                      aria-label={selectMode ? 'Done selecting' : 'Select entries'}
+                      title={selectMode ? 'Done selecting' : 'Select entries'}
+                      className="flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors"
+                      style={{
+                        color: selectMode ? 'var(--accent-text)' : 'var(--text-muted)',
+                        borderColor: selectMode ? 'var(--accent)' : 'var(--border-subtle)',
+                        background: selectMode ? 'color-mix(in srgb, var(--accent) 10%, transparent)' : 'transparent',
+                      }}
+                    >
+                      <CheckSquare className="h-3.5 w-3.5" /> <span className={selectMode ? '' : 'hidden min-[420px]:inline'}>{selectMode ? 'Done' : 'Select'}</span>
+                    </button>
+                    <button
+                      onClick={() => setTonightOpen(true)}
+                      aria-label="What should I watch tonight?" title="What should I watch tonight?"
+                      className="flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors hover:bg-[var(--bg-hover)]"
+                      style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <Moon className="h-3.5 w-3.5" /> <span className="hidden min-[420px]:inline">Tonight</span>
+                    </button>
+                    <Button onClick={openAdd} size="sm" className="h-9 gap-1.5">
+                      <Plus className="h-4 w-4" /> Add
+                    </Button>
                   </div>
-                </FilterBar>
+                )}
               </div>
 
-              {groups.every((g) => g.entries.length === 0) ? (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-20 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-                  {hasFilters ? (
-                    // Watchlist search is for finding what you already have: one line, no suggestions,
-                    // just a shortcut to look the title up on Discover if it isn't in the list yet.
-                    <p>
-                      Not in your list{query.trim() ? <>: “<b style={{ color: 'var(--text-primary)' }}>{query.trim()}</b>”</> : ' with these filters'}.
-                      {freeText(parsedQuery) && (
-                        <>
-                          {' '}
-                          <button
-                            onClick={() => { setActiveTab('discover'); setDiscoverQuery(freeText(parsedQuery)); }}
-                            className="font-semibold underline-offset-2 hover:underline"
-                            style={{ color: 'var(--accent-text)' }}
-                          >
-                            Find it on Discover →
-                          </button>
-                        </>
-                      )}
-                    </p>
-                  ) : effectiveList ? (
-                    <div className="space-y-3">
-                      <p>No titles in “<b style={{ color: 'var(--text-primary)' }}>{effectiveList}</b>” yet.</p>
-                      <Button size="sm" onClick={() => setPickListName(effectiveList)} className="gap-1.5">
-                        <Plus className="h-4 w-4" /> Add titles from your watchlist
-                      </Button>
-                    </div>
-                  ) : 'No entries yet. Click "+ Add" or explore the Discover tab.'}
+              {route === '/discover' && (
+                <motion.div key="route-discover" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
+                  <Suspense fallback={<PageLoading />}>
+                    <DiscoverPage
+                      existingEntries={state.entries}
+                      meta={state.meta}
+                      sections={navSections}
+                      search={discoverQuery}
+                      region={region}
+                      myServices={prefs.myServices}
+                      openFirstResult={shareIntent}
+                      onOpenedFirstResult={() => setShareIntent(false)}
+                      onEdit={openEdit}
+                      onOpenEntry={(id) => setDrawerId(id)}
+                      onResolvedEntry={(id, tmdbId) => {
+                        const e = state.entries.find((x) => x.id === id);
+                        updateEntry(id, { tmdbId, ratingSource: e?.ratingSource ?? 'imdb' });
+                      }}
+                      onExportedCalendar={(n) => addToast(`Calendar file with ${n} date${n === 1 ? '' : 's'} downloaded`, 'success')}
+                      signedIn={!!user}
+                      aiEnabled={prefs.aiFeatures}
+                      onSignIn={() => void handleSignIn(false)}
+                      onOpenAiSettings={openAiSettings}
+                      initialTab={discoverStart}
+                      initialUpcomingMode={upcomingStart}
+                      hideListed={prefs.hideListedInDiscover}
+                      onHideListedChange={(v) => setPref('hideListedInDiscover', v)}
+                      movieEra={prefs.discoverMovieEra}
+                      tvEra={prefs.discoverTvEra}
+                      onMovieEraChange={(e) => setPref('discoverMovieEra', e)}
+                      onTvEraChange={(e) => setPref('discoverTvEra', e)}
+                      onAdd={(entryData, metaData) => {
+                        addEntry(entryData, metaData);
+                        addToast(`Added to watchlist${metaData.status && metaData.status !== 'plan' ? ` as ${metaData.status}` : ''}`, 'success');
+                        track('watchlist_entry_added', { source: 'discover', type: entryData.type, status: metaData.status ?? 'plan' });
+                        pulse();
+                      }}
+                    />
+                  </Suspense>
                 </motion.div>
-              ) : (
-                <div className="space-y-8">
-                  {groups.map(({ section, entries }) => (
-                    <section key={section ?? '_flat'}>
-                      {section && (
-                        <button
-                          onClick={() => setFilters((f) => ({ ...f, section }))}
-                          className="mb-3 flex w-full items-center gap-2 text-left"
-                          title={`Show only ${section}`}
-                        >
-                          <span className="text-base">{SECTION_EMOJIS[section] ?? '🎬'}</span>
-                          <h2 className="text-sm font-semibold tracking-wide" style={{ color: SECTION_COLORS[section] ?? '#ea5fae' }}>{section}</h2>
-                          <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>{entries.length}</span>
-                          <span className="h-px flex-1" style={{ background: 'var(--border-subtle)' }} />
-                        </button>
-                      )}
-                      {renderItems(entries)}
-                    </section>
-                  ))}
-                </div>
               )}
-            </div>
-          )}
-        </main>
+
+              {route === '/watchlist' && (
+                <motion.div key="route-watchlist" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="pb-14">
+                  <CustomListsBar
+                    lists={customLists}
+                    activeList={effectiveList}
+                    totalCount={state.entries.length}
+                    onSelect={setActiveList}
+                    onCreate={() => setListNameModal({ mode: 'create' })}
+                    onPickTitles={(name) => setPickListName(name)}
+                    onRename={(name) => setListNameModal({ mode: 'rename', current: name })}
+                    onDelete={(name) => setPendingDeleteList(name)}
+                  />
+
+                  {/* Row 2: filters + sort + layout */}
+                  <div className="mb-5">
+                    <FilterBar filters={{ ...filters, country: activeCountry }} onChange={setFilters} sections={navSections} sectionCounts={sectionCounts} total={filtered.length} countries={countries}>
+                      <div className="ml-auto flex flex-shrink-0 rounded-lg border p-0.5" style={{ borderColor: 'var(--border-subtle)' }} role="group" aria-label="Layout">
+                        {([['grid', LayoutGrid, 'Grid view'], ['list', Rows3, 'List view']] as const).map(([mode, Icon, label]) => (
+                          <button
+                            key={mode}
+                            onClick={() => setView(mode)}
+                            aria-pressed={view === mode}
+                            title={label}
+                            aria-label={label}
+                            className={cn('rounded-md p-1.5 transition-colors', view === mode ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]')}
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                          </button>
+                        ))}
+                      </div>
+                    </FilterBar>
+                  </div>
+
+                  {groups.every((g) => g.entries.length === 0) ? (
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-20 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+                      {hasFilters ? (
+                        // Watchlist search is for finding what you already have: one line, no suggestions,
+                        // just a shortcut to look the title up on Discover if it isn't in the list yet.
+                        <p>
+                          Not in your list{query.trim() ? <>: “<b style={{ color: 'var(--text-primary)' }}>{query.trim()}</b>”</> : ' with these filters'}.
+                          {freeText(parsedQuery) && (
+                            <>
+                              {' '}
+                              <button
+                                onClick={() => { setDiscoverQuery(freeText(parsedQuery)); goTo('/discover'); }}
+                                className="font-semibold underline-offset-2 hover:underline"
+                                style={{ color: 'var(--accent-text)' }}
+                              >
+                                Find it on Discover →
+                              </button>
+                            </>
+                          )}
+                        </p>
+                      ) : effectiveList ? (
+                        <div className="space-y-3">
+                          <p>No titles in “<b style={{ color: 'var(--text-primary)' }}>{effectiveList}</b>” yet.</p>
+                          <Button size="sm" onClick={() => setPickListName(effectiveList)} className="gap-1.5">
+                            <Plus className="h-4 w-4" /> Add titles from your watchlist
+                          </Button>
+                        </div>
+                      ) : 'No entries yet. Click "+ Add" or explore the Discover page.'}
+                    </motion.div>
+                  ) : (
+                    <div className="space-y-8">
+                      {groups.map(({ section, entries }) => (
+                        <section key={section ?? '_flat'}>
+                          {section && (
+                            <button
+                              onClick={() => setFilters((f) => ({ ...f, section }))}
+                              className="mb-3 flex w-full items-center gap-2 text-left"
+                              title={`Show only ${section}`}
+                            >
+                              <span className="text-base">{SECTION_EMOJIS[section] ?? '🎬'}</span>
+                              <h2 className="text-sm font-semibold tracking-wide" style={{ color: SECTION_COLORS[section] ?? '#ea5fae' }}>{section}</h2>
+                              <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>{entries.length}</span>
+                              <span className="h-px flex-1" style={{ background: 'var(--border-subtle)' }} />
+                            </button>
+                          )}
+                          {renderItems(entries)}
+                        </section>
+                      ))}
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
+              <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pb-10 pt-5 text-xs" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
+                <span>CineVisto · Personal movie &amp; TV tracker</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button onClick={() => goTo('/', { explicitHome: true })} className="transition-colors hover:text-[var(--text-primary)]">
+                    About / Home
+                  </button>
+                  <span>·</span>
+                  <button onClick={() => goTo('/privacy')} className="transition-colors hover:text-[var(--text-primary)]">
+                    Privacy &amp; Terms
+                  </button>
+                  <span>·</span>
+                  <a href="https://github.com/isttiiak/CineVisto" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[var(--text-primary)]">
+                    GitHub
+                  </a>
+                </div>
+              </footer>
+            </main>
+          </>
+        )}
       </div>
 
       <EntryDrawer
@@ -905,7 +985,7 @@ export default function App() {
         }}
         aiEnabled={prefs.aiFeatures}
         signedIn={!!user}
-        onSignIn={handleSignIn}
+        onSignIn={() => void handleSignIn(false)}
         onOpenAiSettings={openAiSettings}
       />
 
@@ -927,7 +1007,7 @@ export default function App() {
         commands={paletteCommands}
         entries={state.entries}
         meta={state.meta}
-        onOpenEntry={(id) => { setActiveTab('watchlist'); setDrawerId(id); }}
+        onOpenEntry={(id) => { goTo('/watchlist'); setDrawerId(id); }}
       />
 
       <TonightDialog
@@ -939,7 +1019,7 @@ export default function App() {
         customLists={customListNames}
         activeList={effectiveList}
         onOpenEntry={(id) => setDrawerId(id)}
-        onSignIn={handleSignIn}
+        onSignIn={() => void handleSignIn(false)}
         onOpenAiSettings={openAiSettings}
       />
 

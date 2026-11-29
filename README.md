@@ -1,9 +1,9 @@
-# <img src="public/favicon.svg" alt="CineTrack logo" width="48" style="height:auto;" /> CineTrack
+# <img src="public/favicon.svg" alt="CineVisto logo" width="48" style="height:auto;" /> CineVisto
 
-[![CI](https://github.com/isttiiak/CineTrack/actions/workflows/ci.yml/badge.svg)](https://github.com/isttiiak/CineTrack/actions/workflows/ci.yml)
+[![CI](https://github.com/isttiiak/CineVisto/actions/workflows/ci.yml/badge.svg)](https://github.com/isttiiak/CineVisto/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A personal movie and TV series watchlist tracker. Works instantly as a guest, or sign in with Google for permanent cloud sync across all your devices.
+A personal movie and TV series watchlist, awards tracker, and cinema discovery hub. Works instantly as a guest, or sign in with Google for permanent cloud sync across all your devices.
 
 
 
@@ -31,8 +31,8 @@ A personal movie and TV series watchlist tracker. Works instantly as a guest, or
 - The Add form suggests TMDB matches as you type and fills in everything
 - **Paste a list**: one title per line from notes or chats, matched and reviewed before adding
 - Paste a link or a list **anywhere** in the app
-- **Bookmarklet** (Settings → Import & export): click "+ CineTrack" on any IMDb, TMDB or Letterboxd page
-- Android: Share → CineTrack; imports from Letterboxd and IMDb
+- **Bookmarklet** (Settings → Import & export): click "+ CineVisto" on any IMDb, TMDB or Letterboxd page
+- Android: Share → CineVisto; imports from Letterboxd and IMDb
 
 ### Analytics
 - Insights, time watched (films vs series), weekly streaks, backlog and time to clear it
@@ -46,23 +46,21 @@ A personal movie and TV series watchlist tracker. Works instantly as a guest, or
 - Posters, genres, runtime and IMDb links filled in automatically from TMDB
 
 ### Discover
-- **Top 250**: IMDb's all-time top films in IMDb's order, with each film's rank (read from a public MDBList mirror of the chart, so it needs `MDBLIST_API_KEY`). Also Trending, **Movies** and **TV Shows** (new releases by default, or the last 5 years / all time), **Coming soon**, and **For you**: every tab keeps loading as you scroll (or press *Load more*), and you can hide titles already in your list. For you: recommendations weighted by how highly you rated things, favouring titles several of your favourites agree on, and ignoring titles you rated 4 or lower
+- **Top 250**: 4 curated charts — **IMDb Films**, **IMDb TV**, **Letterboxd 250**, and **Sight & Sound** — with personal progress bars, status/decade/year-sort filters, and jump-to-rank (via `/api/toplist` and `MDBLIST_API_KEY`).
+- **Awards**: dedicated tab for **Oscar Winners**, **Cannes Palme d'Or**, **BAFTA Best Film**, **Golden Globes**, and **Emmy Drama**, with personal completion tracking and filters.
+- **Upcoming**: unified tab with a 2-pill toggle between **My Schedule** (watchlist next episodes, premieres, returning shows + `.ics` calendar export) and **Coming Soon** (TMDB global upcoming releases by month).
+- Also **Trending**, **Movies** and **TV Shows** (New / Last 5 years / All time), and **For you** (recommendations weighted by how highly you rated things).
 - Search any title, or **paste an IMDb / TMDB link** to jump to that exact title
 - Adding asks for status, watch date (optional), rating, platform and section, so already-watched titles can be logged properly
-
-### Upcoming
-- **Coming soon** (in Discover): the most anticipated films and series of the next year, grouped by month. Unreleased titles can only be added as Plan to Watch
-- New episodes, season premieres and film releases for titles in your list, plus "just aired" and "returning, date TBA"
-- **Add to calendar**: download an `.ics` file for Google / Apple / Outlook Calendar
 
 ### Import & sync
 - **Import from Letterboxd** (the export `.zip`, or `diary.csv` / `ratings.csv` / `watched.csv` / `watchlist.csv`) and **IMDb** (ratings or watchlist CSV). Titles are matched on TMDB and uncertain matches are shown for review first.
 - Export a **backup** (readable JSON that also restores everything), a **spreadsheet** (CSV for Excel / Google Sheets), or **Letterboxd** files (watched films with ratings and dates, and your watchlist) to move your films there
-- Import a CineTrack backup or spreadsheet (merge or replace)
+- Import a CineVisto backup or spreadsheet (merge or replace; legacy CineTrack backups also import)
 - Guest mode (no sign-in) or Google sign-in with Firestore sync. Edits from several devices are merged field by field.
 
 ### App
-- Installable PWA that works offline (your list, the app and posters you have seen). On Android, **Share → CineTrack** from the IMDb app (or any link) opens that title ready to add.
+- Installable PWA that works offline (your list, the app and posters you have seen). On Android, **Share → CineVisto** from the IMDb app (or any link) opens that title ready to add.
 - Full-page Settings: layout, cursor glow, grouping, card details, section order, country, your services, backup, install, privacy choice
 - **Delete options**: selected titles, all titles, erase this browser, or delete your account with every piece of data
 - Sections include Marvel; the bulk bar can move titles between sections
@@ -97,8 +95,8 @@ A personal movie and TV series watchlist tracker. Works instantly as a guest, or
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/isttiiak/CineTrack.git
-cd CineTrack
+git clone https://github.com/isttiiak/CineVisto.git
+cd CineVisto
 npm install
 ```
 
@@ -221,7 +219,7 @@ users/{uid}/data/watchlist   → { entries[], meta{}, sectionOrder[], lastModifi
 users/{uid}/data/profile     → { uid, name, avatar, updatedAt }
 ```
 
-Guest users store the same shape in `localStorage` under `cinetrack_state_v1`.
+Guest users store the same shape in `localStorage` under `cinevisto_state_v1` (legacy `cinetrack_*` keys migrate automatically).
 
 **Sync.** Saves run in a Firestore transaction that three-way merges the cloud copy with the local
 one, using the last cloud version the device saw as the common ancestor (`src/lib/merge.ts`). Edits

@@ -12,7 +12,16 @@
  * `TOPLIST_IMDB250` (server-only, optional) overrides the primary list for `imdb250`.
  */
 
-export type ChartId = 'imdb250' | 'imdb250-tv' | 'letterboxd250' | 'oscars';
+export type ChartId =
+  | 'imdb250'
+  | 'imdb250-tv'
+  | 'letterboxd250'
+  | 'sight-and-sound'
+  | 'oscars'
+  | 'cannes'
+  | 'bafta'
+  | 'golden-globes'
+  | 'emmy-drama';
 
 export interface ChartConfig {
   id: ChartId;
@@ -42,11 +51,44 @@ export const CHARTS: Record<ChartId, ChartConfig> = {
     minItems: 50,
     lists: ['slugfest201/letterboxd-top-250', 'abdulwahabaa/letterboxd-top-250'],
   },
+  'sight-and-sound': {
+    id: 'sight-and-sound',
+    mediaType: 'movie',
+    minItems: 50,
+    lists: [
+      'pgibbens/sight-and-sound-greatest-films-of-all-time-2022-edition',
+      'indigo1837/sight-and-sounds-greatest-films-of-all-time-2022',
+    ],
+  },
   oscars: {
     id: 'oscars',
     mediaType: 'movie',
     minItems: 30,
     lists: ['apg2886/oscar-best-picture-winners'],
+  },
+  cannes: {
+    id: 'cannes',
+    mediaType: 'movie',
+    minItems: 30,
+    lists: ['kackebob/cannes-film-festival-palme-dor', 'qjao/cannes-film-festival-palme-dor'],
+  },
+  bafta: {
+    id: 'bafta',
+    mediaType: 'movie',
+    minItems: 30,
+    lists: ['imkaptain/bafta-best-film-all-time', '3lysium/bafta-best-film'],
+  },
+  'golden-globes': {
+    id: 'golden-globes',
+    mediaType: 'movie',
+    minItems: 30,
+    lists: ['wernerjoshua/golden-globes-best-motion-picture-winners'],
+  },
+  'emmy-drama': {
+    id: 'emmy-drama',
+    mediaType: 'show',
+    minItems: 25,
+    lists: ['johberg/emmy-awards-outstanding-drama-series-winners'],
   },
 };
 

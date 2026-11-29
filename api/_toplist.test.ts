@@ -80,7 +80,7 @@ describe('handleTopListRequest', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);          // the second one came from memory
   });
 
-  it('supports TV chart via ?chart=imdb250-tv', async () => {
+  it('supports TV chart via ?chart=imdb250-tv and Awards TV chart via ?chart=emmy-drama', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify(showList(100)), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     const res = await handleTopListRequest(req('chart=imdb250-tv'), { mdblist: 'secret' });
@@ -89,6 +89,26 @@ describe('handleTopListRequest', () => {
     expect(body.chart).toBe('imdb250-tv');
     expect(body.mediaType).toBe('show');
     expect(body.items).toHaveLength(100);
+
+    const emmyRes = await handleTopListRequest(req('chart=emmy-drama'), { mdblist: 'secret' });
+    expect(emmyRes.status).toBe(200);
+    const emmyBody = await emmyRes.json() as { chart: string; mediaType: string; items: unknown[] };
+    expect(emmyBody.chart).toBe('emmy-drama');
+    expect(emmyBody.mediaType).toBe('show');
+    expect(emmyBody.items).toHaveLength(100);
+  });
+
+  it('supports Sight & Sound and festival/awards movie charts with fallback', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('{"error":"not found"}', { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(list(60)), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await handleTopListRequest(req('chart=cannes'), { mdblist: 'secret' });
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const body = await res.json() as { chart: string; mediaType: string; items: unknown[] };
+    expect(body.chart).toBe('cannes');
+    expect(body.mediaType).toBe('movie');
   });
 
   it('falls back to the secondary list when the primary returns 404', async () => {

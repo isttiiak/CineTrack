@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Film, Tv, TrendingUp, Sparkles, CalendarClock, Trophy, ChevronDown, ChevronUp } from 'lucide-react';
+import { Film, Tv, TrendingUp, Sparkles, CalendarClock, Trophy, Award, ChevronDown, ChevronUp, CalendarHeart, Globe } from 'lucide-react';
 import { useTMDBDiscover, fetchTMDBDetails, TMDB_IMG, type TMDBItem, type DiscoverTab } from '@/hooks/useTMDBDiscover';
 import { useRecommendations } from '@/hooks/useRecommendations';
 import type { MovieEntry, WatchMeta } from '@/types';
@@ -17,10 +17,14 @@ import { VirtualRows } from '@/components/ui/VirtualRows';
 import { useColumns } from '@/hooks/useColumns';
 import { buildRows, type VRow } from '@/lib/virtualRows';
 import type { DiscoverGroup } from '@/lib/discoverSearch';
+import { UpcomingPage } from '@/components/upcoming/UpcomingPage';
 import {
-  chartMetaOf, computeTopProgress, fetchTopList, filterTopList, JUMP_RANKS, TOP_CHARTS, TopListError,
-  type ChartId, type TopDecade, type TopErrorCode, type TopListItem, type TopStatusFilter,
+  AWARD_CHARTS, chartMetaOf, computeTopProgress, fetchTopList, filterTopList, JUMP_RANKS, TOP_CHARTS, TopListError,
+  type AwardChartId, type ChartId, type TopChartId, type TopDecade, type TopErrorCode, type TopListItem, type TopStatusFilter,
 } from '@/lib/topList';
+
+export type DiscoverViewTab = 'trending' | 'foryou' | 'top' | 'awards' | 'upcoming' | 'movies' | 'tv';
+export type UpcomingSubTab = 'schedule' | 'soon';
 
 interface Props {
   existingEntries: MovieEntry[];
@@ -33,11 +37,15 @@ interface Props {
   onOpenedFirstResult: () => void;
   onAdd: (entry: Omit<MovieEntry, 'id' | 'isCustom'>, meta: Partial<WatchMeta>) => void;
   onEdit: (entry: MovieEntry) => void;
+  onOpenEntry: (entryId: string) => void;
+  onResolvedEntry: (entryId: string, tmdbId: number) => void;
+  onExportedCalendar: (count: number) => void;
   signedIn: boolean;
   aiEnabled: boolean;        // the "AI features" preference
   onSignIn: () => void;
   onOpenAiSettings: () => void;
-  initialTab?: Tab;           // e.g. 'soon' when arriving from the Upcoming tab
+  initialTab?: DiscoverViewTab;
+  initialUpcomingMode?: UpcomingSubTab;
   hideListed: boolean;        // leave titles that are already in the list out of the feeds
   onHideListedChange: (value: boolean) => void;
   movieEra: Era;
@@ -46,52 +54,72 @@ interface Props {
   onTvEraChange: (era: Era) => void;
 }
 
-type Tab = DiscoverTab | 'foryou';
-
-const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
-  { id: 'trending', label: 'Trending',    icon: <TrendingUp className="h-3.5 w-3.5" /> },
-  { id: 'foryou',   label: 'For you',     icon: <Sparkles className="h-3.5 w-3.5" /> },
-  { id: 'top',      label: 'Top 250',     icon: <Trophy className="h-3.5 w-3.5" /> },
-  { id: 'soon',     label: 'Coming soon', icon: <CalendarClock className="h-3.5 w-3.5" /> },
-  { id: 'movies',   label: 'Movies',      icon: <Film className="h-3.5 w-3.5" /> },
-  { id: 'tv',       label: 'TV Shows',    icon: <Tv className="h-3.5 w-3.5" /> },
+const TABS: { id: DiscoverViewTab; label: string; icon: React.ReactNode; accent: string }[] = [
+  { id: 'trending', label: 'Trending',  icon: <TrendingUp className="h-3.5 w-3.5" />,    accent: '#ea5fae' },
+  { id: 'foryou',   label: 'For you',   icon: <Sparkles className="h-3.5 w-3.5" />,      accent: '#67e8f9' },
+  { id: 'top',      label: 'Top 250',   icon: <Trophy className="h-3.5 w-3.5" />,        accent: '#fbbf24' },
+  { id: 'awards',   label: 'Awards',    icon: <Award className="h-3.5 w-3.5" />,         accent: '#a78bfa' },
+  { id: 'upcoming', label: 'Upcoming',  icon: <CalendarClock className="h-3.5 w-3.5" />, accent: '#34d399' },
+  { id: 'movies',   label: 'Movies',    icon: <Film className="h-3.5 w-3.5" />,          accent: '#5aa9ff' },
+  { id: 'tv',       label: 'TV Shows',  icon: <Tv className="h-3.5 w-3.5" />,            accent: '#fb7185' },
 ];
 
 const REC_CHUNK = 18;
 const GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6';
 
-export function DiscoverPage({ existingEntries, meta, sections, search, region, myServices, openFirstResult, onOpenedFirstResult, onAdd, onEdit, signedIn, aiEnabled, onSignIn, onOpenAiSettings, initialTab = 'trending', hideListed, onHideListedChange, movieEra, tvEra, onMovieEraChange, onTvEraChange }: Props) {
-  const [tab, setTab] = useState<Tab>(initialTab);
+export function DiscoverPage({
+  existingEntries, meta, sections, search, region, myServices,
+  openFirstResult, onOpenedFirstResult, onAdd, onEdit,
+  onOpenEntry, onResolvedEntry, onExportedCalendar,
+  signedIn, aiEnabled, onSignIn, onOpenAiSettings,
+  initialTab = 'trending', initialUpcomingMode = 'schedule',
+  hideListed, onHideListedChange, movieEra, tvEra, onMovieEraChange, onTvEraChange,
+}: Props) {
+  const [tab, setTab] = useState<DiscoverViewTab>(initialTab);
+  const [upcomingMode, setUpcomingMode] = useState<UpcomingSubTab>(initialUpcomingMode);
   useEffect(() => { setTab(initialTab); }, [initialTab]);
-  const listTab: DiscoverTab = tab === 'foryou' ? 'trending' : tab;
+  useEffect(() => { setUpcomingMode(initialUpcomingMode); }, [initialUpcomingMode]);
+
   const isSearching = search.trim().length > 1;
   const showForYou = tab === 'foryou' && !isSearching;
+  const showMySchedule = tab === 'upcoming' && upcomingMode === 'schedule' && !isSearching;
+  const isChartTab = (tab === 'top' || tab === 'awards') && !isSearching;
+
+  const listTab: DiscoverTab =
+    tab === 'foryou' ? 'trending'
+      : tab === 'upcoming' ? (upcomingMode === 'soon' ? 'soon' : 'trending')
+        : tab;
+
   const era: Era = tab === 'tv' ? tvEra : movieEra;
   const setEra = (next: Era) => (tab === 'tv' ? onTvEraChange(next) : onMovieEraChange(next));
 
-  // Top 250 / Curated charts: chart switcher, personal progress bar, status/decade filters & jump-to-rank.
+  // Top 250 & Awards curated charts: chart switcher, personal progress bar, status/decade filters & jump-to-rank.
   const [sort, setSort] = useState<DiscoverSort>('default');
-  const [chart, setChart] = useState<ChartId>('imdb250');
+  const [topChart, setTopChart] = useState<TopChartId>('imdb250');
+  const [awardChart, setAwardChart] = useState<AwardChartId>('oscars');
+  const activeChart: ChartId = tab === 'awards' ? awardChart : topChart;
+  const chartList = tab === 'awards' ? AWARD_CHARTS : TOP_CHARTS;
+
   const [topStatus, setTopStatus] = useState<TopStatusFilter>('all');
   const [topDecade, setTopDecade] = useState<TopDecade>('all');
   const [topStartRank, setTopStartRank] = useState<number>(1);
   const [topRaw, setTopRaw] = useState<TopListItem[] | null>(null);
   const [topRawError, setTopRawError] = useState<TopErrorCode | null>(null);
-  const chartMeta = chartMetaOf(chart);
+  const chartMeta = chartMetaOf(activeChart);
 
   useEffect(() => {
-    if (tab !== 'top' || isSearching) return;
+    if (!isChartTab) return;
     const ctl = new AbortController();
     setTopRaw(null);
     setTopRawError(null);
-    fetchTopList(chart, ctl.signal)
+    fetchTopList(activeChart, ctl.signal)
       .then((list) => { if (!ctl.signal.aborted) setTopRaw(list); })
       .catch((err) => {
         if (ctl.signal.aborted || (err as Error)?.name === 'AbortError') return;
         setTopRawError(err instanceof TopListError ? err.code : 'upstream');
       });
     return () => ctl.abort();
-  }, [tab, isSearching, chart]);
+  }, [isChartTab, activeChart]);
 
   const topProgress = useMemo(
     () => (topRaw ? computeTopProgress(topRaw, chartMeta.kind, existingEntries, meta) : null),
@@ -101,16 +129,16 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
     () => (topRaw && topProgress ? filterTopList(topRaw, { status: topStatus, decade: topDecade, startRank: topStartRank, sort }, topProgress.statusByImdb) : null),
     [topRaw, topProgress, topStatus, topDecade, topStartRank, sort],
   );
-  const topFilterKey = topFiltered ? `${chart}:${topStatus}:${topDecade}:${topStartRank}:${sort}:${topFiltered.length}` : 'pending';
+  const topFilterKey = topFiltered ? `${activeChart}:${topStatus}:${topDecade}:${topStartRank}:${sort}:${topFiltered.length}` : 'pending';
 
   const { items: fetched, loading, loadingMore, error, errorCode, loadMoreError, hasMore, loadMore, fromLink, reasons, correctedTo, groups } = useTMDBDiscover(
     listTab,
     search,
     era,
-    tab === 'top' ? { chart, filteredList: topFiltered, filterKey: topFilterKey } : undefined,
+    tab === 'top' || tab === 'awards' ? { chart: activeChart, filteredList: topFiltered, filterKey: topFilterKey } : undefined,
     sort,
   );
-  const effectiveError = error || (tab === 'top' && !isSearching && topRawError !== null);
+  const effectiveError = error || (isChartTab && topRawError !== null);
   const effectiveErrorCode = topRawError ?? errorCode;
   const { recs, loading: recsLoading, hasSeeds, seedTitles } = useRecommendations(existingEntries, meta, showForYou);
   // "For you" is computed in one go; it is shown a chunk at a time so it scrolls like the other tabs.
@@ -131,11 +159,10 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
   }), [existingEntries]);
 
   // Titles already in the list stay visible (marked "In list") unless the user hides them. Searching always shows everything.
-  // Movies/TV sort server-side via TMDB `sort_by`; Top 250 sorts the whole chart before TMDB resolution; Trending/Coming soon sort here.
   const hiding = hideListed && !isSearching && !fromLink;
   const items = useMemo(() => {
     const base = hiding ? fetched.filter((i) => !findExisting(i)) : fetched;
-    if (isSearching || fromLink || tab === 'movies' || tab === 'tv' || tab === 'top') return base;
+    if (isSearching || fromLink || tab === 'movies' || tab === 'tv' || tab === 'top' || tab === 'awards') return base;
     return sortDiscoverItems(base, sort);
   }, [hiding, fetched, findExisting, isSearching, fromLink, tab, sort]);
 
@@ -148,18 +175,17 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
 
   // The long list is windowed: rows of cards (plus month headings on Coming soon), only those near the screen are rendered.
   const columns = useColumns();
+  const isComingSoon = tab === 'upcoming' && upcomingMode === 'soon' && !isSearching;
   const feedRows = useMemo(
-    () => buildRows(items, columns, tab === 'soon' && !isSearching ? (i) => releaseGroupLabel(releaseDate(i)) : undefined),
-    [items, columns, tab, isSearching],
+    () => buildRows(items, columns, isComingSoon ? (i) => releaseGroupLabel(releaseDate(i)) : undefined),
+    [items, columns, isComingSoon],
   );
 
-  /** Opens the confirm dialog (status, watch date, rating…) instead of adding straight away. */
   function requestAdd(item: TMDBItem) {
     if (addState[item.id] || findExisting(item)) return;
     setPendingItem(item);
   }
 
-  // A link shared to the app (or pasted) resolves to one title: open its add dialog directly.
   useEffect(() => {
     if (!openFirstResult || loading) return;
     if (fromLink && items.length === 1 && !findExisting(items[0])) setPendingItem(items[0]);
@@ -179,16 +205,13 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
     const posterUrl = item.poster_path ? `${TMDB_IMG}${item.poster_path}` : undefined;
     const type = item.media_type === 'movie' ? 'Film' : 'Series';
 
-    // Country, IMDb link, runtime and real ratings, in parallel (both usually cached already).
     const [details, ratings] = await Promise.all([fetchTMDBDetails(item.id, item.media_type), getRatings(item.media_type, item.id)]);
 
-    // The IMDb id from details is the strongest duplicate key; re-check now that we have it.
     if (findDuplicate(existingEntries, { title, year, type, imdbUrl: details.imdbUrl, tmdbId: item.id })) {
       setAddState(prev => ({ ...prev, [item.id]: 'done' }));
       return;
     }
 
-    // Prefer the real IMDb score; fall back to TMDB's (labelled as TMDB).
     const useImdb = !!ratings?.imdb;
     onAdd(
       {
@@ -207,7 +230,7 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
         watchedOn: choice.watchedOn,
         personalRating: choice.personalRating,
         watchPlatform: choice.watchPlatform,
-      }
+      },
     );
 
     setAddState(prev => ({ ...prev, [item.id]: 'done' }));
@@ -249,6 +272,14 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
 
   const muted = (text: React.ReactNode) => <div className="py-16 text-center text-sm" style={{ color: 'var(--text-muted)' }}>{text}</div>;
 
+  const selectChart = (id: ChartId) => {
+    if (tab === 'awards') setAwardChart(id as AwardChartId);
+    else setTopChart(id as TopChartId);
+    setTopStartRank(1);
+    setTopDecade('all');
+    setTopStatus('all');
+  };
+
   return (
     <div className="pb-20">
       <AddFromDiscoverDialog
@@ -257,25 +288,92 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
       />
 
       {!isSearching && (
-        <div className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl p-1 [scrollbar-width:none]" style={{ background: 'var(--bg-elevated)' }}>
-          {TABS.map(t => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className="flex flex-shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
-              style={{
-                background: tab === t.id ? 'var(--bg-surface)' : 'transparent',
-                color: tab === t.id ? 'var(--text-primary)' : 'var(--text-muted)',
-                boxShadow: tab === t.id ? '0 1px 4px rgba(0,0,0,0.3)' : 'none',
-              }}
-            >
-              {t.icon}{t.label}
-            </button>
-          ))}
+        <div className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border p-1 [scrollbar-width:none]" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+          {TABS.map(t => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => {
+                  setTab(t.id);
+                  if (t.id === 'top' || t.id === 'awards') {
+                    setTopStartRank(1);
+                    setTopDecade('all');
+                    setTopStatus('all');
+                  }
+                }}
+                aria-pressed={active}
+                className="relative flex flex-shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+                style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="discover-tab-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="absolute inset-0 rounded-lg"
+                    style={{
+                      background: 'var(--bg-surface)',
+                      boxShadow: `0 2px 10px color-mix(in srgb, ${t.accent} 22%, rgba(0,0,0,0.4))`,
+                      border: `1px solid color-mix(in srgb, ${t.accent} 40%, var(--border-subtle))`,
+                    }}
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  <span style={{ color: active ? t.accent : undefined }}>{t.icon}</span>
+                  {t.label}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
-      {!isSearching && (
+      {/* Unified Upcoming 2-pill toggle: My Schedule vs Coming Soon */}
+      {!isSearching && tab === 'upcoming' && (
+        <div className="-mt-1 mb-5 flex flex-wrap items-center gap-3">
+          <div role="group" aria-label="Upcoming view" className="inline-flex gap-1 rounded-xl border p-1" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+            {([
+              ['schedule', 'My Schedule', CalendarHeart, '#34d399'],
+              ['soon', 'Coming Soon', Globe, '#38bdf8'],
+            ] as const).map(([id, label, Icon, accent]) => {
+              const active = upcomingMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setUpcomingMode(id)}
+                  aria-pressed={active}
+                  className="relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+                  style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="upcoming-sub-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="absolute inset-0 rounded-lg"
+                      style={{
+                        background: 'var(--bg-surface)',
+                        border: `1px solid color-mix(in srgb, ${accent} 45%, var(--border-subtle))`,
+                      }}
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5">
+                    <Icon className="h-3.5 w-3.5" style={{ color: active ? accent : undefined }} />
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-xs" style={{ color: 'var(--text-disabled)' }}>
+            {upcomingMode === 'schedule'
+              ? 'Next episodes, premieres & returning shows from your watchlist'
+              : 'Global upcoming film & series releases by month'}
+          </span>
+        </div>
+      )}
+
+      {!isSearching && !showMySchedule && (
         <div className="-mt-2 mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
           {(tab === 'movies' || tab === 'tv') && (
             <div className="flex items-center gap-2">
@@ -293,30 +391,55 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
               </span>
             </div>
           )}
-          {tab === 'top' && (
+
+          {isChartTab && (
             <div className="w-full space-y-3">
-              {/* Curated chart switcher (IMDb Films, IMDb TV, Letterboxd 250, Oscar Best Picture) */}
+              {/* Curated chart / award switcher */}
               <div className="flex flex-wrap items-center gap-2">
-                <div role="group" aria-label="Curated chart" className="flex flex-wrap gap-1 rounded-lg p-0.5" style={{ background: 'var(--bg-elevated)' }}>
-                  {TOP_CHARTS.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => { setChart(c.id); setTopStartRank(1); setTopDecade('all'); setTopStatus('all'); }}
-                      aria-pressed={chart === c.id}
-                      className="whitespace-nowrap rounded-md px-2.5 py-1 font-semibold transition-colors"
-                      style={{ background: chart === c.id ? 'var(--bg-surface)' : 'transparent', color: chart === c.id ? 'var(--text-primary)' : 'var(--text-muted)' }}
-                    >
-                      {c.shortLabel}
-                    </button>
-                  ))}
+                <div role="group" aria-label={tab === 'awards' ? 'Award list' : 'Curated chart'} className="flex flex-wrap gap-1 rounded-xl border p-1" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  {chartList.map((c) => {
+                    const active = activeChart === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => selectChart(c.id)}
+                        aria-pressed={active}
+                        className="relative whitespace-nowrap rounded-lg px-2.5 py-1 font-semibold transition-colors"
+                        style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId={tab === 'awards' ? 'award-chart-pill' : 'top-chart-pill'}
+                            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                            className="absolute inset-0 rounded-lg"
+                            style={{
+                              background: 'var(--bg-surface)',
+                              border: `1px solid color-mix(in srgb, ${c.accent} 55%, var(--border-subtle))`,
+                              boxShadow: `0 2px 10px color-mix(in srgb, ${c.accent} 18%, rgba(0,0,0,0.35))`,
+                            }}
+                          />
+                        )}
+                        <span className="relative z-10 flex items-center gap-1.5">
+                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: c.accent, opacity: active ? 1 : 0.45 }} />
+                          {c.shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
                 <span style={{ color: 'var(--text-disabled)' }}>{chartMeta.subtitle}</span>
               </div>
 
-              {/* Personal progress bar for the active chart (0 extra API calls) */}
+              {/* Personal progress bar for the active chart/award (0 extra API calls) */}
               {topProgress && topProgress.total > 0 && (
-                <div className="rounded-xl border px-3.5 py-2.5" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                <div
+                  className="rounded-xl border px-3.5 py-2.5"
+                  style={{
+                    background: `linear-gradient(135deg, color-mix(in srgb, ${chartMeta.accent} 8%, var(--bg-surface)), var(--bg-surface))`,
+                    borderColor: `color-mix(in srgb, ${chartMeta.accent} 30%, var(--border-subtle))`,
+                  }}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
@@ -333,9 +456,12 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
                     )}
                   </div>
                   <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'var(--bg-elevated)' }}>
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{ width: `${Math.round((topProgress.watched / topProgress.total) * 100)}%`, background: 'var(--accent-gradient)' }}
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.round((topProgress.watched / topProgress.total) * 100)}%` }}
+                      transition={{ duration: 0.5, ease: 'easeOut' }}
+                      className="h-full rounded-full"
+                      style={{ background: chartMeta.gradient }}
                     />
                   </div>
                 </div>
@@ -385,7 +511,7 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
                           aria-pressed={topStartRank === r}
                           className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors"
                           style={topStartRank === r
-                            ? { color: 'var(--accent-text)', borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)' }
+                            ? { color: chartMeta.accent, borderColor: chartMeta.accent, background: `color-mix(in srgb, ${chartMeta.accent} 14%, transparent)` }
                             : { color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
                         >
                           #{r}
@@ -397,6 +523,7 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
               )}
             </div>
           )}
+
           <select
             aria-label="Sort by year"
             value={sort}
@@ -404,7 +531,7 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
             className="h-7 rounded-lg border px-2 text-xs font-semibold"
             style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
           >
-            <option value="default">{tab === 'top' ? 'Sort: Chart rank' : tab === 'soon' ? 'Sort: Soonest first' : tab === 'foryou' ? 'Sort: Best match' : 'Sort: Popular'}</option>
+            <option value="default">{isChartTab ? 'Sort: Chart rank' : isComingSoon ? 'Sort: Soonest first' : tab === 'foryou' ? 'Sort: Best match' : 'Sort: Popular'}</option>
             <option value="year_desc">Sort: Newest year</option>
             <option value="year_asc">Sort: Oldest year</option>
           </select>
@@ -443,7 +570,18 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
         </p>
       )}
 
-      {showForYou ? (
+      {showMySchedule ? (
+        <motion.div key="my-schedule" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
+          <UpcomingPage
+            entries={existingEntries}
+            meta={meta}
+            onOpen={onOpenEntry}
+            onResolved={onResolvedEntry}
+            onBrowseComingSoon={() => setUpcomingMode('soon')}
+            onExported={onExportedCalendar}
+          />
+        </motion.div>
+      ) : showForYou ? (
         !hasSeeds ? muted(<>Rate a few titles 7+ (or mark them watched) and recommendations based on them will show up here.</>)
         : recsLoading ? skeleton(12)
         : recs.length === 0 ? muted('No recommendations yet — try rating more titles.')
@@ -461,7 +599,7 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
           </>
       ) : (
         <>
-          {effectiveError && muted(tab === 'top' && !isSearching
+          {effectiveError && muted(isChartTab
             ? effectiveErrorCode === 'rate_limit'
               ? `${chartMeta.label} can't be loaded right now because MDBList's daily limit was reached (resets at midnight UTC). Try again later, or browse another tab.`
               : effectiveErrorCode === 'unconfigured'
@@ -469,8 +607,8 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
                 : `${chartMeta.label} is temporarily unavailable from MDBList. Try another chart, or check back shortly.`
             : 'Could not load titles. Check your connection, or set TMDB_API_KEY on the server.')}
           {loading && !effectiveError && skeleton(isSearching ? 10 : 20)}
-          {!loading && !effectiveError && items.length === 0 && tab === 'top' && !isSearching && (
-            muted('No titles match these chart filters. Try clearing the status, decade, or jump filter.')
+          {!loading && !effectiveError && items.length === 0 && isChartTab && (
+            muted('No titles match these filters. Try clearing the status, decade, or jump filter.')
           )}
           {!loading && !effectiveError && items.length === 0 && groups.length === 0 && isSearching && (
             <NoResults
@@ -481,7 +619,7 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
           {!loading && !effectiveError && items.length > 0 && (
             <AnimatePresence mode="wait">
               <motion.div
-                key={isSearching ? `search-${search}` : `${tab}-${era}-${topFilterKey}`}
+                key={isSearching ? `search-${search}` : `${tab}-${upcomingMode}-${era}-${topFilterKey}`}
                 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
               >
@@ -500,8 +638,8 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
               onLoadMore={loadMore}
               skeleton={skeleton(6)}
               endText={isSearching ? "That's all the matches for this search."
-                : tab === 'top' ? `That's the end of ${chartMeta.label}.`
-                : tab === 'soon' ? 'That is every release we have dates for, about a year ahead. Dates are TMDB\'s earliest release date and can differ by country.'
+                : isChartTab ? `That's the end of ${chartMeta.label}.`
+                : isComingSoon ? 'That is every release we have dates for, about a year ahead. Dates are TMDB\'s earliest release date and can differ by country.'
                 : "That's the end of this list. Try another tab, or search for something specific."}
             />
           )}

@@ -38,7 +38,9 @@ export function DiscoverCard({ item, inList, adding, reason, listStatus, onAdd, 
   return (
     <motion.div
       ref={ref}
-      className="group relative flex flex-col overflow-hidden rounded-xl border"
+      whileHover={{ y: -3 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+      className="group relative flex flex-col overflow-hidden rounded-xl border transition-[border-color,box-shadow] duration-200 hover:border-brand/50 hover:shadow-[0_10px_28px_-10px_rgb(var(--accent-rgb)/0.38)]"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
     >
       <div className="relative aspect-[2/3] overflow-hidden" style={{ background: 'var(--bg-elevated)' }}>

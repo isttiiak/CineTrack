@@ -10,7 +10,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   static getDerivedStateFromError() { return { failed: true }; }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('CineTrack crashed:', error, info.componentStack);
+    console.error('CineVisto crashed:', error, info.componentStack);
   }
 
   render() {
@@ -27,7 +27,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
           className="rounded-lg px-4 py-2 text-sm font-semibold"
           style={{ background: 'var(--accent-gradient)', color: 'var(--accent-fg)' }}
         >
-          Reload CineTrack
+          Reload CineVisto
         </button>
       </div>
     );
