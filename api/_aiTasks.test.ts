@@ -95,3 +95,16 @@ describe('paste task', () => {
     expect(TASKS.paste.parse({ nope: 1 }, { text: 'x' }, NOW)).toBeNull();
   });
 });
+
+describe('title task', () => {
+  it('validates title and question and parses clean answers', () => {
+    expect(TASKS.title.validate({ title: '', question: 'Is it scary?' })).toBeNull();
+    expect(TASKS.title.validate({ title: 'Dune', question: 'hi' })).toBeNull();
+    const valid = TASKS.title.validate({ title: 'Dune', year: '2021', kind: 'film', status: 'plan', question: 'Spoiler-free vibe check' });
+    expect(valid).toMatchObject({ title: 'Dune', year: '2021', kind: 'film', status: 'plan', question: 'Spoiler-free vibe check' });
+    expect(TASKS.title.parse({ answer: 'A slow-burn sci-fi epic with towering visuals.' }, valid!, NOW)).toEqual({
+      answer: 'A slow-burn sci-fi epic with towering visuals.',
+    });
+    expect(TASKS.title.parse({ answer: '' }, valid!, NOW)).toBeNull();
+  });
+});

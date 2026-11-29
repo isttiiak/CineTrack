@@ -13,6 +13,7 @@ import { WhereToWatch } from '@/components/ratings/WhereToWatch';
 import { WatchDateField } from '@/components/ui/watch-date-field';
 import { PosterThumb } from './PosterThumb';
 import { CollectionTracker } from './CollectionTracker';
+import { AskAboutTitle } from './AskAboutTitle';
 import type { CollectionPart } from '@/lib/collections';
 import { STATUS_CONFIG } from './StatusBadge';
 import { safeUrl } from '@/lib/schema';
@@ -41,6 +42,10 @@ interface Props {
   allMeta: Record<string, WatchMeta>;
   onOpenEntry: (id: string) => void;
   onAddCollectionPart: (part: CollectionPart, section: string) => Promise<void>;
+  aiEnabled: boolean;
+  signedIn: boolean;
+  onSignIn: () => void;
+  onOpenAiSettings: () => void;
 }
 
 const STATUSES: WatchStatus[] = ['plan', 'watching', 'watched'];
@@ -184,7 +189,7 @@ function NotesEditor({ value, onSave, editingRef }: { value: string; onSave: (no
 function DrawerBody({
   entry, meta, editingRef, onStatusChange, onRatingChange, onWatchedOnChange, onNotesChange, onPlatformChange,
   onEdit, onDelete, region, myServices, onEnrich, onProgress, customLists, onToggleList, onCreateList,
-  allEntries, allMeta, onOpenEntry, onAddCollectionPart,
+  allEntries, allMeta, onOpenEntry, onAddCollectionPart, aiEnabled, signedIn, onSignIn, onOpenAiSettings,
 }: Omit<Props, 'entry' | 'meta' | 'onClose'> & { entry: MovieEntry; meta: WatchMeta; editingRef: React.MutableRefObject<boolean> }) {
   const kind = kindOf(entry.type);
   const [tmdbId, setTmdbId] = useState<number | null>(entry.tmdbId ?? null);
@@ -576,6 +581,16 @@ function DrawerBody({
               meta={allMeta}
               onOpenEntry={onOpenEntry}
               onAddPart={(part) => onAddCollectionPart(part, entry.section)}
+            />
+          )}
+          {aiEnabled && (
+            <AskAboutTitle
+              entry={entry}
+              meta={meta}
+              overview={details?.overview}
+              signedIn={signedIn}
+              onSignIn={onSignIn}
+              onOpenAiSettings={onOpenAiSettings}
             />
           )}
         </div>

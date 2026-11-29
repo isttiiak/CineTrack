@@ -831,6 +831,10 @@ export default function App() {
           track('watchlist_entry_added', { source: 'collection', type: 'Film', status: 'plan' });
           pulse();
         }}
+        aiEnabled={prefs.aiFeatures}
+        signedIn={!!user}
+        onSignIn={handleSignIn}
+        onOpenAiSettings={openAiSettings}
       />
 
       <AddModal
