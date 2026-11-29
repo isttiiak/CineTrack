@@ -6,7 +6,7 @@ vi.mock('./tmdb', () => ({ tmdb: tmdbMock }));
 
 import {
   canLoadMore, comingSoonWindow, COMING_SOON_PAGES, eraStart, feedRequest, fetchComingSoonPage, MAX_PAGES,
-  mergePage, normalizeFeedItems, pullNextPage,
+  mergePage, normalizeFeedItems, pullNextPage, sortDiscoverItems,
 } from './discoverFeeds';
 
 const TODAY = '2026-11-25';
@@ -156,5 +156,24 @@ describe('Coming soon, a month per page', () => {
     expect((await fetchComingSoonPage(COMING_SOON_PAGES, undefined, TODAY)).nextPage).toBeNull();
     respond([]);
     expect(await fetchComingSoonPage(COMING_SOON_PAGES, undefined, TODAY)).toEqual({ items: [], nextPage: null });
+  });
+});
+
+describe('year sorting', () => {
+  it('passes date sort_by to TMDB discover for Movies and TV', () => {
+    expect(feedRequest('movies', 'all', 1, TODAY, 'year_desc').params.sort_by).toBe('primary_release_date.desc');
+    expect(feedRequest('tv', 'all', 1, TODAY, 'year_asc').params.sort_by).toBe('first_air_date.asc');
+  });
+
+  it('sorts client-side items by release/first-air date with missing dates last', () => {
+    const items = [
+      { id: 1, release_date: '2010-07-16' },
+      { id: 2 },
+      { id: 3, first_air_date: '2024-03-01' },
+      { id: 4, release_date: '1994-09-23' },
+    ];
+    expect(sortDiscoverItems(items, 'year_desc').map((i) => i.id)).toEqual([3, 1, 4, 2]);
+    expect(sortDiscoverItems(items, 'year_asc').map((i) => i.id)).toEqual([4, 1, 3, 2]);
+    expect(sortDiscoverItems(items, 'default').map((i) => i.id)).toEqual([1, 2, 3, 4]);
   });
 });

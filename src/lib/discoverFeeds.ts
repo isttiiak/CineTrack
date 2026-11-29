@@ -68,11 +68,25 @@ export async function pullNextPage<T extends { id: number; media_type?: string }
 
 /** `recent` is the default; the older eras are one tap away so classics are still reachable. */
 export type Era = 'recent' | 'five' | 'all';
+export type DiscoverSort = 'default' | 'year_desc' | 'year_asc';
 export const ERAS: { id: Era; label: string }[] = [
   { id: 'recent', label: 'New' },
   { id: 'five', label: 'Last 5 years' },
   { id: 'all', label: 'All time' },
 ];
+
+/** Sorts Discover items by release/first-air date when a year sort is chosen; preserves order for 'default'. */
+export function sortDiscoverItems<T extends { release_date?: string; first_air_date?: string }>(items: T[], sort: DiscoverSort): T[] {
+  if (sort === 'default') return items;
+  return [...items].sort((a, b) => {
+    const da = releaseDateOf(a);
+    const db = releaseDateOf(b);
+    if (!da && !db) return 0;
+    if (!da) return 1;
+    if (!db) return -1;
+    return sort === 'year_desc' ? db.localeCompare(da) : da.localeCompare(db);
+  });
+}
 
 export type FeedTab = 'trending' | 'movies' | 'tv';
 
@@ -102,16 +116,18 @@ export function eraStart(tab: 'movies' | 'tv', era: Era, today = todayWatchDate(
  * Coming soon), inside the era's window, most popular first, above a vote floor. Only parameters the
  * proxy already allows are used.
  */
-export function feedRequest(tab: FeedTab, era: Era, page: number, today = todayWatchDate()): FeedRequest {
+export function feedRequest(tab: FeedTab, era: Era, page: number, today = todayWatchDate(), sort: DiscoverSort = 'default'): FeedRequest {
   const base = { language: 'en-US', page: String(page) };
   if (tab === 'trending') return { path: 'trending/all/week', params: base };
   const since = eraStart(tab, era, today);
   const dates = tab === 'movies'
     ? { ...(since ? { 'primary_release_date.gte': since } : {}), 'primary_release_date.lte': today }
     : { ...(since ? { 'first_air_date.gte': since } : {}), 'first_air_date.lte': today };
+  const dateField = tab === 'movies' ? 'primary_release_date' : 'first_air_date';
+  const sortBy = sort === 'year_desc' ? `${dateField}.desc` : sort === 'year_asc' ? `${dateField}.asc` : 'popularity.desc';
   return {
     path: tab === 'movies' ? 'discover/movie' : 'discover/tv',
-    params: { ...base, ...dates, sort_by: 'popularity.desc', 'vote_count.gte': String(VOTE_FLOOR[era][tab]) },
+    params: { ...base, ...dates, sort_by: sortBy, 'vote_count.gte': String(VOTE_FLOOR[era][tab]) },
   };
 }
 
