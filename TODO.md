@@ -51,11 +51,11 @@ and follow-ups. Tick them off as you go. Items marked *(optional)* can wait.
 ## 3. Check the live site after deploying
 
 - [x] **Discover loads** (titles and posters appear). If it's blank, open
-      `https://cine-track-silk.vercel.app/api/tmdb?path=trending/all/week` in a tab: JSON means
+      `https://cinevisto.vercel.app/api/tmdb?path=trending/all/week` in a tab: JSON means
       the function is fine; a "500 FUNCTION_INVOCATION_FAILED" page means it's crashing (check
       Vercel → project → Logs).
 - [x] **Ratings show** (IMDb / Rotten Tomatoes / Metacritic chips on Discover cards).
-      `https://cine-track-silk.vercel.app/api/ratings?tmdb=27205&type=movie` should return JSON.
+      `https://cinevisto.vercel.app/api/ratings?tmdb=27205&type=movie` should return JSON.
 - [x] **Google sign-in works** (popup). The Content-Security-Policy in `vercel.json` is strict. If
       sign-in fails, open DevTools → Console, look for "Refused to … Content Security Policy",
       and add that origin to `vercel.json` (or ask Claude).
@@ -63,8 +63,8 @@ and follow-ups. Tick them off as you go. Items marked *(optional)* can wait.
       one refresh (two on the very first load) moves them to the new version. If an install looks stuck,
       Settings → App & offline → *Clear offline cache & reload*.
 - [x] **Consent banner:** open the live site through a VPN in the EU/UK (or DevTools → Application → clear storage,
-      then set `localStorage.cinetrack_region = '1'`): the banner should appear, nothing should load from
-      googletagmanager until you click Allow. `https://cine-track-silk.vercel.app/api/region` should return your country.
+      then set `localStorage.cinevisto_region = '1'`): the banner should appear, nothing should load from
+      googletagmanager until you click Allow. `https://cinevisto.vercel.app/api/region` should return your country.
 - [x] **Delete account (use a throw-away Google account):** Settings → Delete data → Delete account. Check in
       Firebase Console that the user is gone from Authentication and `users/{uid}/data/*` from Firestore.
 - [x] **iPhone home-screen app:** add the site to the Home Screen, open it, and sign in (it uses a redirect).
