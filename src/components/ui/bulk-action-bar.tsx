@@ -1,19 +1,24 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckSquare, Trash2, Eye, Clock, Bookmark, X, FolderInput } from 'lucide-react';
+import { CheckSquare, Trash2, Eye, Clock, Bookmark, X, FolderInput, BookmarkCheck, Plus, BookmarkMinus } from 'lucide-react';
 import type { WatchStatus } from '@/types';
 import { SECTIONS, SECTION_COLORS, SECTION_EMOJIS } from '@/lib/utils';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './dropdown-menu';
 
 interface Props {
   count: number;
   sections: string[];                      // the user's own sections, offered next to the built-in ones
+  customLists: string[];
+  activeList?: string;                     // when viewing a personal list, offer quick removal from it
   onStatusChange: (status: WatchStatus) => void;
   onMove: (section: string) => void;
+  onAddToList: (listName: string) => void;
+  onRemoveFromList?: () => void;
+  onCreateList: () => void;
   onDelete: () => void;
   onClear: () => void;
 }
 
-export function BulkActionBar({ count, sections, onStatusChange, onMove, onDelete, onClear }: Props) {
+export function BulkActionBar({ count, sections, customLists, activeList, onStatusChange, onMove, onAddToList, onRemoveFromList, onCreateList, onDelete, onClear }: Props) {
   const sectionOptions = [...new Set([...SECTIONS, ...sections])];
   return (
     <AnimatePresence>
@@ -91,6 +96,44 @@ export function BulkActionBar({ count, sections, onStatusChange, onMove, onDelet
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
+                style={{ color: 'var(--text-secondary)' }}
+                title="Add selected titles to a personal list"
+              >
+                <BookmarkCheck className="h-3.5 w-3.5" />
+                List
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" side="top" className="z-[60] max-h-72 overflow-y-auto">
+              {customLists.map((name) => (
+                <DropdownMenuItem key={name} onSelect={() => onAddToList(name)}>
+                  <BookmarkCheck className="h-3.5 w-3.5 opacity-75" />
+                  <span>{name}</span>
+                </DropdownMenuItem>
+              ))}
+              {customLists.length > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuItem onSelect={onCreateList}>
+                <Plus className="h-3.5 w-3.5" />
+                <span>New personal list…</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {activeList && onRemoveFromList && (
+            <button
+              onClick={onRemoveFromList}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
+              style={{ color: 'var(--accent-text)' }}
+              title={`Remove from ${activeList}`}
+            >
+              <BookmarkMinus className="h-3.5 w-3.5" />
+              Remove
+            </button>
+          )}
 
           <div className="w-px h-5" style={{ background: 'var(--border-subtle)' }} />
 

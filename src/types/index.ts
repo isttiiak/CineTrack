@@ -50,6 +50,7 @@ export interface WatchMeta {
   duration?: string;
   progressSeason?: number;      // series: last watched episode (season, episode)
   progressEpisode?: number;
+  lists?: string;               // pipe-delimited personal list names (e.g. "Vacation|Weekend")
 }
 
 export interface WatchlistState {

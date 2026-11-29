@@ -31,6 +31,7 @@ const KEY_ALIASES: Record<string, string> = {
   p: 'platform', platform: 'platform', on: 'platform',
   r: 'rating', rating: 'rating', imdb: 'rating', score: 'rating',
   my: 'my', mine: 'my', myrating: 'my',
+  l: 'list', list: 'list',
   is: 'is', has: 'has',
 };
 
@@ -120,6 +121,7 @@ function passesFilter(f: SearchFilter, e: MovieEntry, m: WatchMeta | undefined):
     case 'country': return matchesCountryText(e, f.value);
     case 'section': return textHas(e.section, f.value);
     case 'platform': return textHas(m?.watchPlatform, f.value);
+    case 'list': return textHas(m?.lists?.replace(/\|/g, ' '), f.value);
     case 'rating': return compareNum(parseFloat(e.imdbRating), f.op === ':' ? '>=' : f.op, f.value);
     case 'my': return m?.personalRating != null && compareNum(m.personalRating, f.op === ':' ? '>=' : f.op, f.value);
     case 'is': {

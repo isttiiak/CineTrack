@@ -20,6 +20,9 @@ import { EntryCard } from '@/components/watchlist/EntryCard';
 import { EntryRow } from '@/components/watchlist/EntryRow';
 import { EntryDrawer } from '@/components/watchlist/EntryDrawer';
 import { AddModal } from '@/components/watchlist/AddModal';
+import { CustomListsBar } from '@/components/watchlist/CustomListsBar';
+import { CustomListNameDialog, PickForListDialog } from '@/components/watchlist/CustomListModal';
+import { collectCustomLists, hasList, LS_EMPTY_LISTS_KEY } from '@/lib/customLists';
 import { BulkActionBar } from '@/components/ui/bulk-action-bar';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ImportDialog } from '@/components/ui/import-dialog';
@@ -70,6 +73,7 @@ export default function App() {
     state, initialised, cloudError, retrySync,
     addEntry, updateEntry, deleteEntries, deleteAllEntries, eraseCloudData,
     setStatus, setStatuses, moveToSection, setMeta, setProgress, reorderSections, updatePoster,
+    addToCustomList, removeFromCustomList, toggleCustomList, renameCustomList, deleteCustomList,
     exportData, parseImport, applyImport, forceSync,
     flush, lastSync, syncStatus,
   } = useWatchlist(uid);
@@ -101,6 +105,11 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>('watchlist');
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [emptyLists, setEmptyLists] = useLocalStorage<string[]>(LS_EMPTY_LISTS_KEY, []);
+  const [activeList, setActiveList] = useState('');
+  const [listNameModal, setListNameModal] = useState<{ mode: 'create' | 'rename'; current?: string; addIds?: string[] } | null>(null);
+  const [pickListName, setPickListName] = useState<string | null>(null);
+  const [pendingDeleteList, setPendingDeleteList] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   // The import dialog loads on first use and stays mounted afterwards so its close animation still plays.
   const importSeen = useRef(false);
@@ -375,6 +384,66 @@ export default function App() {
     pulse();
   };
 
+  // ── Custom personal lists ───────────────────────────────────────────────
+  const customLists = useMemo(
+    () => collectCustomLists(state.entries, state.meta, emptyLists),
+    [state.entries, state.meta, emptyLists],
+  );
+  const customListNames = useMemo(() => customLists.map((l) => l.name), [customLists]);
+  const effectiveList = activeList && customLists.some((l) => l.name.toLowerCase() === activeList.toLowerCase()) ? activeList : '';
+
+  const handleSaveListName = (name: string) => {
+    const modal = listNameModal;
+    setListNameModal(null);
+    if (!modal) return;
+    if (modal.mode === 'rename' && modal.current) {
+      renameCustomList(modal.current, name);
+      setEmptyLists((prev) => prev.map((x) => (x.toLowerCase() === modal.current!.toLowerCase() ? name : x)));
+      if (activeList.toLowerCase() === modal.current.toLowerCase()) setActiveList(name);
+      addToast(`Renamed list to “${name}”`, 'success');
+      return;
+    }
+    if (modal.addIds && modal.addIds.length > 0) {
+      addToCustomList(modal.addIds, name);
+      setEmptyLists((prev) => prev.filter((x) => x.toLowerCase() !== name.toLowerCase()));
+      setSelectedIds(new Set());
+      addToast(`Added ${modal.addIds.length} ${modal.addIds.length === 1 ? 'title' : 'titles'} to “${name}”`, 'success');
+      pulse();
+      return;
+    }
+    setEmptyLists((prev) => (prev.some((x) => x.toLowerCase() === name.toLowerCase()) ? prev : [...prev, name]));
+    setActiveList(name);
+    setPickListName(name);
+    addToast(`Created “${name}”`, 'success');
+  };
+
+  const handleConfirmDeleteList = () => {
+    if (!pendingDeleteList) return;
+    const name = pendingDeleteList;
+    deleteCustomList(name);
+    setEmptyLists((prev) => prev.filter((x) => x.toLowerCase() !== name.toLowerCase()));
+    if (activeList.toLowerCase() === name.toLowerCase()) setActiveList('');
+    setPendingDeleteList(null);
+    addToast(`Deleted list “${name}” (your titles were kept)`, 'info');
+  };
+
+  const handleBulkAddToList = (listName: string) => {
+    const ids = [...selectedIds];
+    addToCustomList(ids, listName);
+    setEmptyLists((prev) => prev.filter((x) => x.toLowerCase() !== listName.toLowerCase()));
+    addToast(`Added ${ids.length} ${ids.length === 1 ? 'title' : 'titles'} to “${listName}”`, 'success');
+    setSelectedIds(new Set());
+    pulse();
+  };
+
+  const handleBulkRemoveFromList = () => {
+    if (!effectiveList) return;
+    const ids = [...selectedIds];
+    removeFromCustomList(ids, effectiveList);
+    addToast(`Removed ${ids.length} ${ids.length === 1 ? 'title' : 'titles'} from “${effectiveList}”`, 'info');
+    setSelectedIds(new Set());
+  };
+
   // ── Derived view data ──────────────────────────────────────────────────
   const { query, type: tFilter, status: stFilter, platform: pFilter, country: cFilter, sort } = filters;
   const countries = useMemo(() => countryOptions(state.entries), [state.entries]);
@@ -391,6 +460,7 @@ export default function App() {
     const list: MovieEntry[] = [];
     for (const { entry: e, score } of ranked) {
       const m = state.meta[e.id];
+      if (effectiveList && !hasList(m, effectiveList)) continue;
       if (tFilter && e.type !== tFilter) continue;
       if (stFilter && (m?.status ?? 'plan') !== stFilter) continue;
       if (pFilter && m?.watchPlatform !== pFilter) continue;
@@ -399,7 +469,7 @@ export default function App() {
       list.push(e);
     }
     return { filtered: list, scoreOf: scores };
-  }, [state.entries, state.meta, parsedQuery, tFilter, stFilter, pFilter, activeCountry]);
+  }, [state.entries, state.meta, parsedQuery, effectiveList, tFilter, stFilter, pFilter, activeCountry]);
   const rankByRelevance = !sort && (parsedQuery.terms.length > 0 || parsedQuery.phrases.length > 0);
 
   const navSections = useMemo(
@@ -617,6 +687,17 @@ export default function App() {
 
           {activeTab === 'watchlist' && (
             <div className="pb-24">
+              <CustomListsBar
+                lists={customLists}
+                activeList={effectiveList}
+                totalCount={state.entries.length}
+                onSelect={setActiveList}
+                onCreate={() => setListNameModal({ mode: 'create' })}
+                onPickTitles={(name) => setPickListName(name)}
+                onRename={(name) => setListNameModal({ mode: 'rename', current: name })}
+                onDelete={(name) => setPendingDeleteList(name)}
+              />
+
               {/* Row 2: filters + sort + layout */}
               <div className="mb-5">
                 <FilterBar filters={{ ...filters, country: activeCountry }} onChange={setFilters} sections={navSections} sectionCounts={sectionCounts} total={filtered.length} countries={countries}>
@@ -657,6 +738,13 @@ export default function App() {
                         </>
                       )}
                     </p>
+                  ) : effectiveList ? (
+                    <div className="space-y-3">
+                      <p>No titles in “<b style={{ color: 'var(--text-primary)' }}>{effectiveList}</b>” yet.</p>
+                      <Button size="sm" onClick={() => setPickListName(effectiveList)} className="gap-1.5">
+                        <Plus className="h-4 w-4" /> Add titles from your watchlist
+                      </Button>
+                    </div>
                   ) : 'No entries yet. Click "+ Add" or explore the Discover tab.'}
                 </motion.div>
               ) : (
@@ -708,6 +796,16 @@ export default function App() {
           if (!drawerEntry) return;
           setMeta(drawerEntry.id, { notes: n || undefined });
           if (n) track('notes_saved');
+        }}
+        customLists={customListNames}
+        onToggleList={(listName) => {
+          if (!drawerEntry) return;
+          toggleCustomList(drawerEntry.id, listName);
+          setEmptyLists((prev) => prev.filter((x) => x.toLowerCase() !== listName.toLowerCase()));
+        }}
+        onCreateList={() => {
+          if (!drawerEntry) return;
+          setListNameModal({ mode: 'create', addIds: [drawerEntry.id] });
         }}
       />
 
@@ -820,11 +918,45 @@ export default function App() {
 
       <input ref={importRef} type="file" accept=".json,.csv,.zip,application/json,text/csv,application/zip" className="hidden" onChange={handleImportFile} />
 
+      <ConfirmDialog
+        open={pendingDeleteList !== null}
+        title={pendingDeleteList ? `Delete list “${pendingDeleteList}”?` : 'Delete list?'}
+        description="This only removes the personal list. Every title stays in your main watchlist."
+        confirmLabel="Delete list"
+        onConfirm={handleConfirmDeleteList}
+        onCancel={() => setPendingDeleteList(null)}
+      />
+
+      <CustomListNameDialog
+        open={listNameModal !== null}
+        mode={listNameModal?.mode ?? 'create'}
+        initialName={listNameModal?.current ?? ''}
+        existingNames={customListNames}
+        onSave={handleSaveListName}
+        onCancel={() => setListNameModal(null)}
+      />
+
+      <PickForListDialog
+        listName={pickListName}
+        entries={state.entries}
+        meta={state.meta}
+        onToggle={(id, listName) => {
+          toggleCustomList(id, listName);
+          setEmptyLists((prev) => prev.filter((x) => x.toLowerCase() !== listName.toLowerCase()));
+        }}
+        onClose={() => setPickListName(null)}
+      />
+
       <BulkActionBar
         count={selectedIds.size}
         sections={state.sectionOrder}
+        customLists={customListNames}
+        activeList={effectiveList}
         onStatusChange={handleBulkStatus}
         onMove={handleBulkMove}
+        onAddToList={handleBulkAddToList}
+        onRemoveFromList={effectiveList ? handleBulkRemoveFromList : undefined}
+        onCreateList={() => setListNameModal({ mode: 'create', addIds: [...selectedIds] })}
         onDelete={() => setPendingDelete([...selectedIds])}
         onClear={exitSelect}
       />

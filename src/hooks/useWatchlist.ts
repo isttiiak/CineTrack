@@ -11,6 +11,7 @@ import { deleteUserCloudData, subscribeUserWatchlist } from '../lib/firestore';
 import { LS_BASE_KEY, LS_STATE_KEY as LS_KEY, LS_UID_KEY } from '../lib/localData';
 import { buildJsonExport, buildLetterboxdCsv, buildSpreadsheetCsv, stateFromTitles } from '../lib/exporters';
 import { downloadText } from '../lib/download';
+import { addListToMeta, cleanListName, hasList, removeListFromMeta, renameListInMeta } from '../lib/customLists';
 
 export type ExportFormat = 'json' | 'csv' | 'letterboxd-watched' | 'letterboxd-watchlist';
 
@@ -268,6 +269,83 @@ export function useWatchlist(uid: string | null) {
     });
   }, [mutate]);
 
+  /** Adds titles to a personal custom list (e.g. "Vacation Watchlist"). */
+  const addToCustomList = useCallback((ids: string[], listName: string) => {
+    const clean = cleanListName(listName);
+    if (!clean || ids.length === 0) return;
+    mutate((s) => {
+      const meta = { ...s.meta };
+      for (const id of ids) {
+        const prev = meta[id] ?? { id, status: 'plan' as WatchStatus };
+        meta[id] = { ...prev, id, lists: addListToMeta(prev, clean) };
+      }
+      return { ...s, meta };
+    });
+  }, [mutate]);
+
+  /** Removes titles from a personal custom list without deleting them from the main watchlist. */
+  const removeFromCustomList = useCallback((ids: string[], listName: string) => {
+    const clean = cleanListName(listName);
+    if (!clean || ids.length === 0) return;
+    mutate((s) => {
+      const meta = { ...s.meta };
+      for (const id of ids) {
+        const prev = meta[id];
+        if (!prev) continue;
+        const next = { ...prev, lists: removeListFromMeta(prev, clean) };
+        if (!next.lists) delete next.lists;
+        meta[id] = next;
+      }
+      return { ...s, meta };
+    });
+  }, [mutate]);
+
+  /** Toggles one title's membership in a personal custom list. */
+  const toggleCustomList = useCallback((id: string, listName: string) => {
+    const clean = cleanListName(listName);
+    if (!clean) return;
+    mutate((s) => {
+      const prev = s.meta[id] ?? { id, status: 'plan' as WatchStatus };
+      const lists = hasList(prev, clean) ? removeListFromMeta(prev, clean) : addListToMeta(prev, clean);
+      const next: WatchMeta = { ...prev, id, lists };
+      if (!next.lists) delete next.lists;
+      return { ...s, meta: { ...s.meta, [id]: next } };
+    });
+  }, [mutate]);
+
+  /** Renames a personal custom list across every title that belongs to it. */
+  const renameCustomList = useCallback((oldName: string, newName: string) => {
+    const from = cleanListName(oldName);
+    const to = cleanListName(newName);
+    if (!from || !to) return;
+    mutate((s) => {
+      const meta = { ...s.meta };
+      for (const [id, m] of Object.entries(meta)) {
+        if (!hasList(m, from)) continue;
+        const next: WatchMeta = { ...m, lists: renameListInMeta(m, from, to) };
+        if (!next.lists) delete next.lists;
+        meta[id] = next;
+      }
+      return { ...s, meta };
+    });
+  }, [mutate]);
+
+  /** Deletes a personal custom list (only removes the list tag; all titles stay in the watchlist). */
+  const deleteCustomList = useCallback((listName: string) => {
+    const clean = cleanListName(listName);
+    if (!clean) return;
+    mutate((s) => {
+      const meta = { ...s.meta };
+      for (const [id, m] of Object.entries(meta)) {
+        if (!hasList(m, clean)) continue;
+        const next: WatchMeta = { ...m, lists: removeListFromMeta(m, clean) };
+        if (!next.lists) delete next.lists;
+        meta[id] = next;
+      }
+      return { ...s, meta };
+    });
+  }, [mutate]);
+
   const setMeta = useCallback((id: string, patch: Partial<WatchMeta>) => {
     mutate((s) => ({
       ...s,
@@ -372,6 +450,7 @@ export function useWatchlist(uid: string | null) {
     state, initialised, cloudError, retrySync,
     addEntry, updateEntry, deleteEntry, deleteEntries, deleteAllEntries, eraseCloudData,
     setStatus, setStatuses, moveToSection, setMeta, setProgress, reorderSections,
+    addToCustomList, removeFromCustomList, toggleCustomList, renameCustomList, deleteCustomList,
     updatePoster, exportData, parseImport, applyImport,
     forceSync,
     flush: cloud.flush, lastSync: cloud.lastSync, syncStatus: cloud.status,
