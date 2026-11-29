@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Plus, ArrowUp, Compass, List, CheckSquare, LayoutGrid, Rows3, CalendarClock, Moon } from 'lucide-react';
+import { Plus, ArrowUp, Compass, List, CheckSquare, LayoutGrid, Rows3, CalendarClock, Moon, Trophy, BarChart3, Settings as SettingsIcon, Download, BookmarkCheck, ListPlus, ClipboardPaste } from 'lucide-react';
+import { CommandPalette, type CommandItem } from '@/components/ui/command-palette';
 import { useAuth } from '@/hooks/useAuth';
 import { saveUserProfile } from '@/lib/firestore';
 import { track } from '@/lib/analytics';
@@ -91,7 +92,8 @@ export default function App() {
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [discoverQuery, setDiscoverQuery] = useState('');
   const [shareIntent, setShareIntent] = useState(false);
-  const [discoverStart, setDiscoverStart] = useState<'trending' | 'soon'>('trending');
+  const [discoverStart, setDiscoverStart] = useState<'trending' | 'soon' | 'top'>('trending');
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const region = prefs.region || defaultRegion();
   const [modalOpen, setModalOpen] = useState(false);
   const [editEntry, setEditEntry] = useState<MovieEntry | null>(null);
@@ -167,12 +169,17 @@ export default function App() {
     return () => document.removeEventListener('paste', onPaste);
   }, [openPasteList]);
 
-  // "/" or ⌘K / Ctrl+K focuses the search box (unless the user is typing somewhere else).
+  // ⌘K / Ctrl+K opens the command palette; "/" focuses the search box (unless typing somewhere else).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
       const cmdK = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k';
-      if (cmdK || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
+      if (cmdK) {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+        return;
+      }
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         if (activeTab === 'upcoming') setActiveTab('watchlist');
         requestAnimationFrame(() => { searchRef.current?.focus(); searchRef.current?.select(); });
@@ -509,6 +516,67 @@ export default function App() {
   const drawerMeta = drawerEntry ? state.meta[drawerEntry.id] ?? { id: drawerEntry.id, status: 'plan' as WatchStatus } : null;
   const hasFilters = !!(parsedQuery.hasCriteria || tFilter || stFilter || pFilter || activeCountry || activeSection);
   const highlight = parsedQuery.terms.length || parsedQuery.phrases.length ? parsedQuery : null;
+
+  const paletteCommands = useMemo<CommandItem[]>(() => [
+    ...customLists.map<CommandItem>((l) => ({
+      id: `list-${l.name}`,
+      label: `Open list: ${l.name} (${l.count})`,
+      group: 'Personal lists',
+      keywords: 'personal sub watchlist collection',
+      icon: <BookmarkCheck className="h-4 w-4" />,
+      run: () => { setActiveTab('watchlist'); setActiveList(l.name); },
+    })),
+    {
+      id: 'new-list', label: 'New personal list', group: 'Personal lists', keywords: 'create vacation sub watchlist',
+      icon: <ListPlus className="h-4 w-4" />, run: () => { setActiveTab('watchlist'); setListNameModal({ mode: 'create' }); },
+    },
+    {
+      id: 'tonight', label: 'What should I watch tonight? (Quick Pick / AI)', group: 'Actions', keywords: 'random roll picker time budget',
+      icon: <Moon className="h-4 w-4" />, run: () => setTonightOpen(true),
+    },
+    {
+      id: 'add', label: 'Add a movie or series', group: 'Actions', keywords: 'new create entry',
+      icon: <Plus className="h-4 w-4" />, run: () => { setEditEntry(null); setEditMeta(null); setModalOpen(true); },
+    },
+    {
+      id: 'paste', label: 'Paste a list of titles', group: 'Actions', keywords: 'import bulk text',
+      icon: <ClipboardPaste className="h-4 w-4" />, run: () => openPasteList(),
+    },
+    {
+      id: 'view', label: view === 'grid' ? 'Switch to List view' : 'Switch to Grid view', group: 'Actions', keywords: 'layout compact',
+      icon: view === 'grid' ? <Rows3 className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />,
+      run: () => setView(view === 'grid' ? 'list' : 'grid'),
+    },
+    {
+      id: 'export', label: 'Export JSON backup', group: 'Actions', keywords: 'download save backup',
+      icon: <Download className="h-4 w-4" />, run: () => handleExport('json'),
+    },
+    {
+      id: 'tab-watchlist', label: 'Go to Watchlist', group: 'Navigate', keywords: 'home my list',
+      icon: <List className="h-4 w-4" />, run: () => { setActiveTab('watchlist'); setActiveList(''); },
+    },
+    {
+      id: 'tab-discover', label: 'Go to Discover', group: 'Navigate', keywords: 'trending movies tv explore',
+      icon: <Compass className="h-4 w-4" />, run: () => { setDiscoverStart('trending'); setActiveTab('discover'); },
+    },
+    {
+      id: 'tab-top250', label: 'Open IMDb Top 250', group: 'Navigate', keywords: 'discover chart best films',
+      icon: <Trophy className="h-4 w-4" />, run: () => { setDiscoverStart('top'); setActiveTab('discover'); },
+    },
+    {
+      id: 'tab-upcoming', label: 'Go to Upcoming', group: 'Navigate', keywords: 'episodes calendar releases',
+      icon: <CalendarClock className="h-4 w-4" />, run: () => setActiveTab('upcoming'),
+    },
+    {
+      id: 'analytics', label: 'Open Analytics & Wrapped', group: 'Navigate', keywords: 'stats profile share card wrapped',
+      icon: <BarChart3 className="h-4 w-4" />, run: () => setProfileOpen(true),
+    },
+    {
+      id: 'settings', label: 'Open Settings', group: 'Navigate', keywords: 'preferences ai backup privacy',
+      icon: <SettingsIcon className="h-4 w-4" />, run: () => { setSettingsTab(undefined); setSettingsOpen(true); },
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [customLists, view]);
 
   if (loading || !initialised) {
     return (
@@ -847,6 +915,15 @@ export default function App() {
         editMeta={editMeta}
         existingEntries={state.entries}
         sections={state.sectionOrder}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        commands={paletteCommands}
+        entries={state.entries}
+        meta={state.meta}
+        onOpenEntry={(id) => { setActiveTab('watchlist'); setDrawerId(id); }}
       />
 
       <TonightDialog
