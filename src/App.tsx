@@ -33,7 +33,9 @@ import { SECTION_COLORS, SECTION_EMOJIS, cn } from '@/lib/utils';
 import { wipeLocalDataAndReload } from '@/lib/localData';
 import { AI_MESSAGES, AiSearchError, aiMode, runAiTask } from '@/lib/ai';
 import { TonightDialog } from '@/components/watchlist/TonightDialog';
-import { defaultRegion } from '@/lib/titleData';
+import { defaultRegion, getRatings, TMDB_GENRES } from '@/lib/titleData';
+import { fetchTMDBDetails, TMDB_IMG } from '@/hooks/useTMDBDiscover';
+import type { CollectionPart } from '@/lib/collections';
 import { parseTitleLink, sharedTextFrom } from '@/lib/links';
 import { countryOptions, hasCountry } from '@/lib/countries';
 import type { FilterState, MovieEntry, WatchMeta, WatchStatus, ViewMode, WatchlistState } from '@/types';
@@ -806,6 +808,30 @@ export default function App() {
         onCreateList={() => {
           if (!drawerEntry) return;
           setListNameModal({ mode: 'create', addIds: [drawerEntry.id] });
+        }}
+        allEntries={state.entries}
+        allMeta={state.meta}
+        onOpenEntry={(id) => setDrawerId(id)}
+        onAddCollectionPart={async (part: CollectionPart, section: string) => {
+          const year = (part.release_date ?? '').slice(0, 4);
+          const [details, ratings] = await Promise.all([fetchTMDBDetails(part.id, 'movie'), getRatings('movie', part.id)]);
+          const useImdb = !!ratings?.imdb;
+          addEntry({
+            title: part.title,
+            year,
+            country: details.country,
+            genre: (part.genre_ids ?? []).map((id) => TMDB_GENRES[id]).filter(Boolean).join(', '),
+            imdbRating: useImdb ? ratings!.imdb!.toFixed(1) : (part.vote_average ?? 0) > 0 ? part.vote_average!.toFixed(1) : '',
+            ratingSource: useImdb ? 'imdb' : 'tmdb',
+            imdbUrl: details.imdbUrl,
+            section: section || 'General',
+            type: 'Film',
+            posterUrl: part.poster_path ? `${TMDB_IMG}${part.poster_path}` : undefined,
+            tmdbId: part.id,
+          }, { status: 'plan', duration: details.duration });
+          addToast(`Added “${part.title}” to Plan to Watch`, 'success');
+          track('watchlist_entry_added', { source: 'collection', type: 'Film', status: 'plan' });
+          pulse();
         }}
       />
 

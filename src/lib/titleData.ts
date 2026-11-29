@@ -37,6 +37,7 @@ export interface TitleDetails {
   next_episode_to_air?: EpisodeRef | null;
   last_episode_to_air?: EpisodeRef | null;
   external_ids?: { imdb_id?: string | null };
+  belongs_to_collection?: { id: number; name: string; poster_path?: string | null } | null;
   'watch/providers'?: { results?: Record<string, RegionProviders> };
 }
 
