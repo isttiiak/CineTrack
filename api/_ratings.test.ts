@@ -87,4 +87,9 @@ describe('handleRatingsRequest', () => {
     expect(init.method).toBe('POST');
     expect(JSON.parse(String(init.body))).toEqual({ ids: ['278', '238'] });
   });
+
+  it('normalizes 0-10 Letterboxd values from MDBList to 0-5 scale', () => {
+    expect(fromMdblist({ ratings: [{ source: 'letterboxd', value: 9.2 }] }).letterboxd).toBe(4.6);
+    expect(fromMdblist({ ratings: [{ source: 'letterboxd', value: 4.2 }] }).letterboxd).toBe(4.2);
+  });
 });

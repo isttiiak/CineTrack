@@ -4,8 +4,12 @@ import { clearTopListMemory, DEFAULT_LIST, handleTopListRequest, listPath, parse
 const film = (rank: number, extra: Record<string, unknown> = {}) => ({
   id: 1000 + rank, rank, title: `Film ${rank}`, imdb_id: `tt${String(1000000 + rank)}`, release_year: 1990 + (rank % 30), mediatype: 'movie', ...extra,
 });
+const show = (rank: number, extra: Record<string, unknown> = {}) => ({
+  id: 2000 + rank, rank: rank * 1000, title: `Show ${rank}`, imdb_id: `tt${String(2000000 + rank)}`, release_year: 2000 + (rank % 25), mediatype: 'show', ...extra,
+});
 const list = (n: number) => ({ movies: Array.from({ length: n }, (_, i) => film(i + 1)), shows: [], pagination: {} });
-const req = (method = 'GET') => new Request('http://localhost/api/toplist', { method });
+const showList = (n: number) => ({ movies: [], shows: Array.from({ length: n }, (_, i) => show(i + 1)), pagination: {} });
+const req = (qs = '', method = 'GET') => new Request(`http://localhost/api/toplist${qs ? `?${qs}` : ''}`, { method });
 
 describe('listPath', () => {
   it('accepts user/slug and falls back otherwise', () => {
@@ -22,6 +26,12 @@ describe('parseTopList', () => {
     const items = parseTopList({ movies: [film(2, { rank: 2000 }), film(1, { rank: 1000 })] });
     expect(items.map((i) => i.rank)).toEqual([1, 2]);
     expect(items[0]).toEqual({ rank: 1, tmdb: 1001, imdb: 'tt1000001', title: 'Film 1', year: 1991 });
+  });
+
+  it('parses shows array when mediaType is show', () => {
+    const items = parseTopList({ shows: [show(2), show(1)] }, 'show');
+    expect(items.map((i) => i.rank)).toEqual([1, 2]);
+    expect(items[0].title).toBe('Show 1');
   });
 
   it('prefers ids.tmdb over id', () => {
@@ -49,9 +59,10 @@ describe('handleTopListRequest', () => {
   beforeEach(() => clearTopListMemory());
   afterEach(() => vi.unstubAllGlobals());
 
-  it('rejects other methods and a missing key', async () => {
-    expect((await handleTopListRequest(req('POST'), { mdblist: 'k' })).status).toBe(405);
+  it('rejects other methods, unknown charts and a missing key', async () => {
+    expect((await handleTopListRequest(req('', 'POST'), { mdblist: 'k' })).status).toBe(405);
     expect((await handleTopListRequest(req(), {})).status).toBe(503);
+    expect((await handleTopListRequest(req('chart=bogus'), { mdblist: 'k' })).status).toBe(400);
   });
 
   it('asks MDBList for the configured list with the key, and caches the answer', async () => {
@@ -69,16 +80,39 @@ describe('handleTopListRequest', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);          // the second one came from memory
   });
 
+  it('supports TV chart via ?chart=imdb250-tv', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(showList(100)), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await handleTopListRequest(req('chart=imdb250-tv'), { mdblist: 'secret' });
+    expect(res.status).toBe(200);
+    const body = await res.json() as { chart: string; mediaType: string; items: unknown[] };
+    expect(body.chart).toBe('imdb250-tv');
+    expect(body.mediaType).toBe('show');
+    expect(body.items).toHaveLength(100);
+  });
+
+  it('falls back to the secondary list when the primary returns 404', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('{"error":"List Not found"}', { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(list(250)), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await handleTopListRequest(req(), { mdblist: 'secret' });
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('never puts the key in the response', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(list(250)), { status: 200 })));
     const text = await (await handleTopListRequest(req(), { mdblist: 'secret-key-123' })).text();
     expect(text).not.toContain('secret-key-123');
   });
 
-  it('reports quota and outages without caching them', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"Daily API limit exceeded!"}', { status: 429 })));
+  it('reports quota immediately without trying fallbacks or caching', async () => {
+    const fetchMock = vi.fn(async () => new Response('{"error":"Daily API limit exceeded!"}', { status: 429 }));
+    vi.stubGlobal('fetch', fetchMock);
     const limited = await handleTopListRequest(req(), { mdblist: 'k' });
     expect(limited.status).toBe(429);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(limited.headers.get('cache-control')).toBe('no-store');
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
     expect((await handleTopListRequest(req(), { mdblist: 'k' })).status).toBe(502);

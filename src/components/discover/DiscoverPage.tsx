@@ -17,6 +17,10 @@ import { VirtualRows } from '@/components/ui/VirtualRows';
 import { useColumns } from '@/hooks/useColumns';
 import { buildRows, type VRow } from '@/lib/virtualRows';
 import type { DiscoverGroup } from '@/lib/discoverSearch';
+import {
+  chartMetaOf, computeTopProgress, fetchTopList, filterTopList, JUMP_RANKS, TOP_CHARTS, TopListError,
+  type ChartId, type TopDecade, type TopErrorCode, type TopListItem, type TopStatusFilter,
+} from '@/lib/topList';
 
 interface Props {
   existingEntries: MovieEntry[];
@@ -64,7 +68,48 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
   const showForYou = tab === 'foryou' && !isSearching;
   const era: Era = tab === 'tv' ? tvEra : movieEra;
   const setEra = (next: Era) => (tab === 'tv' ? onTvEraChange(next) : onMovieEraChange(next));
-  const { items: fetched, loading, loadingMore, error, loadMoreError, hasMore, loadMore, fromLink, reasons, correctedTo, groups } = useTMDBDiscover(listTab, search, era);
+
+  // Top 250 / Curated charts: chart switcher, personal progress bar, status/decade filters & jump-to-rank.
+  const [chart, setChart] = useState<ChartId>('imdb250');
+  const [topStatus, setTopStatus] = useState<TopStatusFilter>('all');
+  const [topDecade, setTopDecade] = useState<TopDecade>('all');
+  const [topStartRank, setTopStartRank] = useState<number>(1);
+  const [topRaw, setTopRaw] = useState<TopListItem[] | null>(null);
+  const [topRawError, setTopRawError] = useState<TopErrorCode | null>(null);
+  const chartMeta = chartMetaOf(chart);
+
+  useEffect(() => {
+    if (tab !== 'top' || isSearching) return;
+    const ctl = new AbortController();
+    setTopRaw(null);
+    setTopRawError(null);
+    fetchTopList(chart, ctl.signal)
+      .then((list) => { if (!ctl.signal.aborted) setTopRaw(list); })
+      .catch((err) => {
+        if (ctl.signal.aborted || (err as Error)?.name === 'AbortError') return;
+        setTopRawError(err instanceof TopListError ? err.code : 'upstream');
+      });
+    return () => ctl.abort();
+  }, [tab, isSearching, chart]);
+
+  const topProgress = useMemo(
+    () => (topRaw ? computeTopProgress(topRaw, chartMeta.kind, existingEntries, meta) : null),
+    [topRaw, chartMeta.kind, existingEntries, meta],
+  );
+  const topFiltered = useMemo(
+    () => (topRaw && topProgress ? filterTopList(topRaw, { status: topStatus, decade: topDecade, startRank: topStartRank }, topProgress.statusByImdb) : null),
+    [topRaw, topProgress, topStatus, topDecade, topStartRank],
+  );
+  const topFilterKey = topFiltered ? `${chart}:${topStatus}:${topDecade}:${topStartRank}:${topFiltered.length}` : 'pending';
+
+  const { items: fetched, loading, loadingMore, error, errorCode, loadMoreError, hasMore, loadMore, fromLink, reasons, correctedTo, groups } = useTMDBDiscover(
+    listTab,
+    search,
+    era,
+    tab === 'top' ? { chart, filteredList: topFiltered, filterKey: topFilterKey } : undefined,
+  );
+  const effectiveError = error || (tab === 'top' && !isSearching && topRawError !== null);
+  const effectiveErrorCode = topRawError ?? errorCode;
   const { recs, loading: recsLoading, hasSeeds, seedTitles } = useRecommendations(existingEntries, meta, showForYou);
   // "For you" is computed in one go; it is shown a chunk at a time so it scrolls like the other tabs.
   const [recsShown, setRecsShown] = useState(REC_CHUNK);
@@ -235,7 +280,108 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
             </div>
           )}
           {tab === 'top' && (
-            <span style={{ color: 'var(--text-disabled)' }}>IMDb's all-time top films, in IMDb's order · refreshed daily</span>
+            <div className="w-full space-y-3">
+              {/* Curated chart switcher (IMDb Films, IMDb TV, Letterboxd 250, Oscar Best Picture) */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div role="group" aria-label="Curated chart" className="flex flex-wrap gap-1 rounded-lg p-0.5" style={{ background: 'var(--bg-elevated)' }}>
+                  {TOP_CHARTS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => { setChart(c.id); setTopStartRank(1); setTopDecade('all'); setTopStatus('all'); }}
+                      aria-pressed={chart === c.id}
+                      className="whitespace-nowrap rounded-md px-2.5 py-1 font-semibold transition-colors"
+                      style={{ background: chart === c.id ? 'var(--bg-surface)' : 'transparent', color: chart === c.id ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                    >
+                      {c.shortLabel}
+                    </button>
+                  ))}
+                </div>
+                <span style={{ color: 'var(--text-disabled)' }}>{chartMeta.subtitle}</span>
+              </div>
+
+              {/* Personal progress bar for the active chart (0 extra API calls) */}
+              {topProgress && topProgress.total > 0 && (
+                <div className="rounded-xl border px-3.5 py-2.5" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        {topProgress.watched} / {topProgress.total} watched ({Math.round((topProgress.watched / topProgress.total) * 100)}%)
+                      </span>
+                      {topProgress.planned > 0 && (
+                        <span style={{ color: 'var(--text-muted)' }}>· {topProgress.planned} planned</span>
+                      )}
+                    </div>
+                    {topFiltered && (
+                      <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        Showing {topFiltered.length} of {topProgress.total}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'var(--bg-elevated)' }}>
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${Math.round((topProgress.watched / topProgress.total) * 100)}%`, background: 'var(--accent-gradient)' }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Status filter, decade filter & instant jump-to-rank */}
+              {topRaw && topRaw.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div role="group" aria-label="Filter by watch status" className="flex gap-1 rounded-lg p-0.5" style={{ background: 'var(--bg-elevated)' }}>
+                    {([['all', 'All'], ['unwatched', 'Unwatched'], ['inlist', 'In my list'], ['watched', 'Watched']] as const).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => { setTopStatus(id); setTopStartRank(1); }}
+                        aria-pressed={topStatus === id}
+                        className="whitespace-nowrap rounded-md px-2 py-1 font-semibold transition-colors"
+                        style={{ background: topStatus === id ? 'var(--bg-surface)' : 'transparent', color: topStatus === id ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <select
+                    aria-label="Filter by decade"
+                    value={topDecade}
+                    onChange={(e) => { setTopDecade(e.target.value as TopDecade); setTopStartRank(1); }}
+                    className="h-7 rounded-lg border px-2 text-xs font-semibold"
+                    style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+                  >
+                    <option value="all">All decades</option>
+                    <option value="2020s">2020s</option>
+                    <option value="2010s">2010s</option>
+                    <option value="2000s">2000s</option>
+                    <option value="1990s">1990s</option>
+                    <option value="classic">Classic (&lt;1990)</option>
+                  </select>
+
+                  {topRaw.length > 50 && topDecade === 'all' && topStatus === 'all' && (
+                    <div role="group" aria-label="Jump to rank" className="flex items-center gap-1">
+                      <span style={{ color: 'var(--text-disabled)' }}>Jump:</span>
+                      {JUMP_RANKS.filter((r) => r <= topRaw.length).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => setTopStartRank(r)}
+                          aria-pressed={topStartRank === r}
+                          className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors"
+                          style={topStartRank === r
+                            ? { color: 'var(--accent-text)', borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)' }
+                            : { color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
+                        >
+                          #{r}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           )}
           {tab !== 'foryou' && (
             <label className="flex cursor-pointer items-center gap-1.5 select-none" style={{ color: 'var(--text-muted)' }}>
@@ -290,20 +436,27 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
           </>
       ) : (
         <>
-          {error && muted(tab === 'top' && !isSearching
-            ? "The Top 250 can't be loaded right now. Its source (MDBList) may be at its daily limit; it resets at midnight UTC. Try again later, or browse another tab."
+          {effectiveError && muted(tab === 'top' && !isSearching
+            ? effectiveErrorCode === 'rate_limit'
+              ? `${chartMeta.label} can't be loaded right now because MDBList's daily limit was reached (resets at midnight UTC). Try again later, or browse another tab.`
+              : effectiveErrorCode === 'unconfigured'
+                ? `${chartMeta.label} needs MDBLIST_API_KEY configured on the server.`
+                : `${chartMeta.label} is temporarily unavailable from MDBList. Try another chart, or check back shortly.`
             : 'Could not load titles. Check your connection, or set TMDB_API_KEY on the server.')}
-          {loading && !error && skeleton(isSearching ? 10 : 20)}
-          {!loading && !error && items.length === 0 && groups.length === 0 && isSearching && (
+          {loading && !effectiveError && skeleton(isSearching ? 10 : 20)}
+          {!loading && !effectiveError && items.length === 0 && tab === 'top' && !isSearching && (
+            muted('No titles match these chart filters. Try clearing the status, decade, or jump filter.')
+          )}
+          {!loading && !effectiveError && items.length === 0 && groups.length === 0 && isSearching && (
             <NoResults
               text={fromLink ? 'No title found for that link.' : `Nothing found for “${search.trim()}”.`}
               entries={existingEntries} meta={meta} renderCard={card}
             />
           )}
-          {!loading && !error && items.length > 0 && (
+          {!loading && !effectiveError && items.length > 0 && (
             <AnimatePresence mode="wait">
               <motion.div
-                key={isSearching ? `search-${search}` : `${tab}-${era}`}
+                key={isSearching ? `search-${search}` : `${tab}-${era}-${topFilterKey}`}
                 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
               >
@@ -316,13 +469,13 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
               </motion.div>
             </AnimatePresence>
           )}
-          {!loading && !error && !fromLink && (items.length > 0 || hasMore) && (
+          {!loading && !effectiveError && !fromLink && (items.length > 0 || hasMore) && (
             <LoadMore
               hasMore={hasMore} loading={loadingMore} error={loadMoreError} count={Math.max(items.length, hasMore ? 1 : 0)}
               onLoadMore={loadMore}
               skeleton={skeleton(6)}
               endText={isSearching ? "That's all the matches for this search."
-                : tab === 'top' ? "That's the whole Top 250."
+                : tab === 'top' ? `That's the end of ${chartMeta.label}.`
                 : tab === 'soon' ? 'That is every release we have dates for, about a year ahead. Dates are TMDB\'s earliest release date and can differ by country.'
                 : "That's the end of this list. Try another tab, or search for something specific."}
             />
