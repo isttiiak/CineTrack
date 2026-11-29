@@ -4,7 +4,7 @@ import { getDetails, itemFromDetails, findByImdb, type TmdbKind } from '../lib/t
 import { parseTitleLink } from '../lib/links';
 import { fetchComingSoonPage, feedRequest, normalizeFeedItems, canLoadMore, mergePage, pullNextPage, type Era, type PageResult as BasePage } from '../lib/discoverFeeds';
 import { searchDiscover, searchDiscoverMore, type DiscoverGroup } from '../lib/discoverSearch';
-import { fetchTopPage } from '../lib/topList';
+import { fetchTopPage, TopListError, type ChartId, type TopErrorCode, type TopListItem } from '../lib/topList';
 
 export { TMDB_IMG };
 
@@ -102,16 +102,23 @@ interface Pager {
   fetchPage: (page: number, signal: AbortSignal) => Promise<PageResult>;
 }
 
+export interface TopDiscoverOptions {
+  chart: ChartId;
+  filteredList?: TopListItem[] | null;
+  filterKey?: string;
+}
+
 /**
  * The list behind every Discover tab, a page at a time. The first page replaces the list; `loadMore`
  * appends the next one without repeats (lib/discoverFeeds `mergePage`). Searching pages the plain title
  * matches too. Responses from a superseded tab, era or query are ignored.
  */
-export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era = 'recent') {
+export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era = 'recent', topOptions?: TopDiscoverOptions) {
   const [items, setItems] = useState<TMDBItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
+  const [errorCode, setErrorCode] = useState<TopErrorCode | null>(null);
   const [loadMoreError, setLoadMoreError] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [fromLink, setFromLink] = useState(false);
@@ -120,6 +127,10 @@ export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era 
   const [groups, setGroups] = useState<DiscoverGroup[]>([]);
   const pagerRef = useRef<Pager | null>(null);
   const itemsRef = useRef<TMDBItem[]>([]);          // what is shown, readable inside loadMore without a stale closure
+  const topListRef = useRef<TopListItem[] | null | undefined>(topOptions?.filteredList);
+  topListRef.current = topOptions?.filteredList;
+  const topChart = topOptions?.chart ?? 'imdb250';
+  const topFilterKey = topOptions?.filterKey ?? '';
   const show = (list: TMDBItem[]) => { itemsRef.current = list; setItems(list); };
 
   useEffect(() => {
@@ -130,7 +141,13 @@ export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era 
     const reset = (extra: { reasons?: Record<number, string>; correctedTo?: string; groups?: DiscoverGroup[]; fromLink?: boolean } = {}) => {
       setReasons(extra.reasons ?? {}); setCorrectedTo(extra.correctedTo); setGroups(extra.groups ?? []); setFromLink(extra.fromLink ?? false);
     };
-    const fail = (err: unknown) => { if ((err as Error)?.name !== 'AbortError' && pager && !pager.cancelled) { setLoading(false); setError(true); } };
+    const fail = (err: unknown) => {
+      if ((err as Error)?.name !== 'AbortError' && pager && !pager.cancelled) {
+        setLoading(false);
+        setError(true);
+        setErrorCode(err instanceof TopListError ? err.code : null);
+      }
+    };
 
     const start = (fetchFirst: (signal: AbortSignal) => Promise<PageResult & { after?: () => void }>, fetchLater: Pager['fetchPage']) => {
       pager = { cancelled: false, busy: false, page: 2, more: false, controller, fetchPage: fetchLater };
@@ -149,7 +166,7 @@ export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era 
     };
 
     const doFetch = () => {
-      setLoading(true); setError(false); setLoadMoreError(false); setLoadingMore(false); setHasMore(false);
+      setLoading(true); setError(false); setErrorCode(null); setLoadMoreError(false); setLoadingMore(false); setHasMore(false);
 
       // Pasting an IMDb/TMDB link finds that exact title.
       if (parseTitleLink(trimmed)) {
@@ -184,9 +201,15 @@ export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era 
         return;
       }
 
-      // Top 250: IMDb's chart in rank order, a page at a time (lib/topList; the list itself is one cached request).
+      // Top 250 / Curated charts: in rank order, a page at a time (lib/topList).
       if (tab === 'top') {
-        const top = async (page: number, signal: AbortSignal): Promise<PageResult> => fetchTopPage(page, signal);
+        const currentFiltered = topListRef.current;
+        if (currentFiltered === null) {
+          // Raw chart is still loading or errored in DiscoverPage; wait without starting a duplicate fetch.
+          return;
+        }
+        const top = async (page: number, signal: AbortSignal): Promise<PageResult> =>
+          fetchTopPage(page, signal, topChart, currentFiltered ?? undefined);
         start(async (signal) => ({ ...(await top(1, signal)), after: () => reset() }), top);
         return;
       }
@@ -208,7 +231,7 @@ export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era 
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [tab, searchQuery, era]);
+  }, [tab, searchQuery, era, topChart, topFilterKey]);
 
   /** Fetches the next page and appends it. Does nothing while a page is in flight or when there are no more. */
   const loadMore = useCallback(async () => {
@@ -237,5 +260,5 @@ export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era 
     }
   }, []);
 
-  return { items, loading, loadingMore, error, loadMoreError, hasMore, loadMore, fromLink, reasons, correctedTo, groups };
+  return { items, loading, loadingMore, error, errorCode, loadMoreError, hasMore, loadMore, fromLink, reasons, correctedTo, groups };
 }

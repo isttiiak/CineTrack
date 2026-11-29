@@ -42,7 +42,7 @@ export function fromMdblist(data: { imdb_id?: unknown; ratings?: unknown }): Rat
       case 'tomatoes': out.rt = num(value) ?? num(score); break;
       case 'popcorn': out.rtAudience = num(value) ?? num(score); break;
       case 'metacritic': out.metacritic = num(value) ?? num(score); break;
-      case 'letterboxd': out.letterboxd = num(value); break;
+      case 'letterboxd': { const v = num(value); out.letterboxd = v !== undefined && v > 5 ? Math.round((v / 2) * 10) / 10 : v; break; }
       case 'tmdb': { const v = num(value) ?? num(score); out.tmdb = v !== undefined && v > 10 ? v / 10 : v; break; }
       case 'trakt': out.trakt = num(value) ?? num(score); break;
     }

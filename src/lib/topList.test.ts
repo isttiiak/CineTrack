@@ -6,9 +6,15 @@ vi.mock('./titleData', () => ({
   itemFromDetails: (d: { id: number; title?: string }, kind: string) => ({ id: d.id, title: d.title, media_type: kind, poster_path: null, vote_average: 0, overview: '', genre_ids: [], original_language: '' }),
 }));
 import { findByImdb, getDetails } from './titleData';
-import { detailsMatch, fetchTopPage, topPage, topRankLabel, TOP_PAGE_SIZE, type TopListItem } from './topList';
+import {
+  clearTopListClientCache, computeTopProgress, detailsMatch, fetchTopPage, filterTopList,
+  topPage, topRankLabel, TOP_PAGE_SIZE, type TopListItem,
+} from './topList';
+import type { MovieEntry, WatchMeta } from '../types';
 
-const entry = (rank: number, extra: Partial<TopListItem> = {}): TopListItem => ({ rank, tmdb: 100 + rank, imdb: `tt${1000000 + rank}`, title: `Film ${rank}`, ...extra });
+const entry = (rank: number, extra: Partial<TopListItem> = {}): TopListItem => ({
+  rank, tmdb: 100 + rank, imdb: `tt${1000000 + rank}`, title: `Film ${rank}`, year: 1985 + (rank % 40), ...extra,
+});
 const list = Array.from({ length: 60 }, (_, i) => entry(i + 1));
 const details = (id: number, imdb: string) => ({ id, title: `T${id}`, external_ids: { imdb_id: imdb } });
 
@@ -20,7 +26,11 @@ describe('topPage', () => {
     expect(topPage(list, 2).more).toBe(true);
     expect(topPage(list, 9).items).toEqual([]);
   });
-  it('labels ranks', () => { expect(topRankLabel(7)).toBe('#7 on IMDb Top 250'); });
+  it('labels ranks per chart', () => {
+    expect(topRankLabel(7)).toBe('#7 on IMDb Top 250');
+    expect(topRankLabel(1, 'imdb250-tv')).toBe('#1 on IMDb Top 250 TV');
+    expect(topRankLabel(3, 'oscars')).toBe('#3 on Oscar Best Picture');
+  });
 });
 
 describe('detailsMatch', () => {
@@ -32,8 +42,37 @@ describe('detailsMatch', () => {
   });
 });
 
+describe('computeTopProgress & filterTopList', () => {
+  const sample: TopListItem[] = [
+    entry(1, { year: 1994 }),
+    entry(2, { year: 1972 }),
+    entry(51, { year: 2021 }),
+  ];
+  const watchlist: MovieEntry[] = [
+    { id: 'w1', title: 'Film 1', year: '1994', type: 'Film', section: 'General', country: 'USA', genre: 'Drama', imdbRating: '9.3', imdbUrl: 'https://www.imdb.com/title/tt1000001/', tmdbId: 101, isCustom: true },
+    { id: 'w2', title: 'Film 2', year: '1972', type: 'Film', section: 'General', country: 'USA', genre: 'Crime', imdbRating: '9.2', imdbUrl: 'https://www.imdb.com/title/tt1000002/', tmdbId: 102, isCustom: true },
+  ];
+  const meta: Record<string, WatchMeta> = {
+    w1: { id: 'w1', status: 'watched' },
+    w2: { id: 'w2', status: 'plan' },
+  };
+
+  it('tracks watched, planned and in-list counts without extra API calls', () => {
+    const p = computeTopProgress(sample, 'movie', watchlist, meta);
+    expect(p.total).toBe(3);
+    expect(p.watched).toBe(1);
+    expect(p.planned).toBe(1);
+    expect(p.inList).toBe(2);
+    expect(filterTopList(sample, { status: 'watched', decade: 'all', startRank: 1 }, p.statusByImdb).map((i) => i.rank)).toEqual([1]);
+    expect(filterTopList(sample, { status: 'unwatched', decade: 'all', startRank: 1 }, p.statusByImdb).map((i) => i.rank)).toEqual([2, 51]);
+    expect(filterTopList(sample, { status: 'all', decade: 'classic', startRank: 1 }, p.statusByImdb).map((i) => i.rank)).toEqual([2]);
+    expect(filterTopList(sample, { status: 'all', decade: 'all', startRank: 51 }, p.statusByImdb).map((i) => i.rank)).toEqual([51]);
+  });
+});
+
 describe('fetchTopPage', () => {
   beforeEach(() => {
+    clearTopListClientCache();
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: list }), { status: 200 })));
     vi.mocked(getDetails).mockReset(); vi.mocked(findByImdb).mockReset();
   });

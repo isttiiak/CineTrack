@@ -159,7 +159,7 @@ it syncs once they can verify). Unenforce, then look at the *Invalid* numbers pe
 - [x] **Ask about this title.** Spoiler-free AI companion in the details drawer, grounded in the TMDB synopsis, cast and your own notes/rating (so it can't invent plot details). Same two ways to be served as the other AI features (own key / shared allowance), one click per question.
 - [x] **Keyboard command palette (`⌘K`).** Fast launcher to jump to any title, switch tabs, run Tonight / Quick Pick, open Top 250, or export a backup.
 - [x] **Discover & quota extras.** Remember `era` per Discover tab in `cinetrack_prefs`, plus MDBList ratings batching to reduce shared daily quota usage.
-- [ ] **Top 250 enhancements.** Personal Top 250 progress bar & status filter (All / Unwatched / In list / Watched), jump-to-rank & decade filters, Top 250 TV Shows toggle, automatic fallback MDBList lists, and curated chart switcher.
+- [x] **Top 250 enhancements.** Personal Top 250 progress bar & status filter (All / Unwatched / In list / Watched), jump-to-rank & decade filters, Top 250 TV Shows toggle, automatic fallback MDBList lists, and curated chart switcher.
 - [ ] **"Why you'd like this" one-liners on For you.** Today each pick says "Because you liked X". A short AI sentence that ties the
       title to your taste stats (aggregate only, as the Taste summary does), generated on click or for the first few picks.
 - [ ] **Language filter.** The home page filters by *country*. Language (e.g. Bengali vs Hindi,
