@@ -153,7 +153,7 @@ it syncs once they can verify). Unenforce, then look at the *Invalid* numbers pe
 ### Ideas, in rough order of value
 
 - [x] **Personal sub-watchlists** (e.g. "Vacation Watchlist", "Weekend Marathon"): group titles from your watchlist into named lists with progress bars, quick picker, drawer/bulk tagging, and `list:` search filter (synced via `WatchMeta.lists`).
-- [ ] **Franchise / collection completion tracker.** Detect TMDB collections (`belongs_to_collection` / `collection/{id}`) in your watchlist and show completion progress with 1-click add for missing entries.
+- [x] **Franchise / collection completion tracker.** Detect TMDB collections (`belongs_to_collection` / `collection/{id}`) in your watchlist and show completion progress with 1-click add for missing entries.
 - [ ] **Year-in-review ("CineTrack Wrapped") & shareable taste card.** Client-side `<canvas>` PNG export of your yearly/all-time stats and Top 250 progress (zero backend, private by default).
 - [ ] **Time-budget "Quick Pick".** Zero-quota companion to AI *Tonight*: filter Plan-to-Watch titles by runtime budget and platform and roll a weighted random pick.
 - [ ] **Ask about this title.** Spoiler-free AI companion in the details drawer, grounded in the TMDB synopsis, cast and your own notes/rating (so it can't invent plot details). Same two ways to be served as the other AI features (own key / shared allowance), one click per question.

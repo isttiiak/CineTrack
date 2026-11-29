@@ -12,6 +12,8 @@ import { RatingsRow } from '@/components/ratings/RatingsRow';
 import { WhereToWatch } from '@/components/ratings/WhereToWatch';
 import { WatchDateField } from '@/components/ui/watch-date-field';
 import { PosterThumb } from './PosterThumb';
+import { CollectionTracker } from './CollectionTracker';
+import type { CollectionPart } from '@/lib/collections';
 import { STATUS_CONFIG } from './StatusBadge';
 import { safeUrl } from '@/lib/schema';
 import { getImdbColor, ratingSourceOf, cn, PLATFORMS, SECTION_COLORS, SECTION_EMOJIS } from '@/lib/utils';
@@ -35,6 +37,10 @@ interface Props {
   customLists: string[];
   onToggleList: (listName: string) => void;
   onCreateList: () => void;
+  allEntries: MovieEntry[];
+  allMeta: Record<string, WatchMeta>;
+  onOpenEntry: (id: string) => void;
+  onAddCollectionPart: (part: CollectionPart, section: string) => Promise<void>;
 }
 
 const STATUSES: WatchStatus[] = ['plan', 'watching', 'watched'];
@@ -178,6 +184,7 @@ function NotesEditor({ value, onSave, editingRef }: { value: string; onSave: (no
 function DrawerBody({
   entry, meta, editingRef, onStatusChange, onRatingChange, onWatchedOnChange, onNotesChange, onPlatformChange,
   onEdit, onDelete, region, myServices, onEnrich, onProgress, customLists, onToggleList, onCreateList,
+  allEntries, allMeta, onOpenEntry, onAddCollectionPart,
 }: Omit<Props, 'entry' | 'meta' | 'onClose'> & { entry: MovieEntry; meta: WatchMeta; editingRef: React.MutableRefObject<boolean> }) {
   const kind = kindOf(entry.type);
   const [tmdbId, setTmdbId] = useState<number | null>(entry.tmdbId ?? null);
@@ -560,6 +567,16 @@ function DrawerBody({
               <h3 className={sectionTitle} style={labelColor}><MonitorPlay className="h-3 w-3" /> Where to watch</h3>
               <WhereToWatch providers={providers} region={region} myServices={myServices} loading={detailsLoading} />
             </section>
+          )}
+          {entry.type === 'Film' && details?.belongs_to_collection?.id && (
+            <CollectionTracker
+              collectionId={details.belongs_to_collection.id}
+              currentEntryId={entry.id}
+              entries={allEntries}
+              meta={allMeta}
+              onOpenEntry={onOpenEntry}
+              onAddPart={(part) => onAddCollectionPart(part, entry.section)}
+            />
           )}
         </div>
       </div>
