@@ -11,7 +11,7 @@ import { DiscoverCard } from './DiscoverCard';
 import { AiAsk } from './AiAsk';
 import { useAiSearch } from '@/hooks/useAiSearch';
 import { aiMode, useAiVersion } from '@/lib/ai';
-import { releaseDate, releaseGroupLabel, ERAS, eraStart, type Era } from '@/lib/discoverFeeds';
+import { releaseDate, releaseGroupLabel, sortDiscoverItems, ERAS, eraStart, type DiscoverSort, type Era } from '@/lib/discoverFeeds';
 import { LoadMore } from './LoadMore';
 import { VirtualRows } from '@/components/ui/VirtualRows';
 import { useColumns } from '@/hooks/useColumns';
@@ -70,6 +70,7 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
   const setEra = (next: Era) => (tab === 'tv' ? onTvEraChange(next) : onMovieEraChange(next));
 
   // Top 250 / Curated charts: chart switcher, personal progress bar, status/decade filters & jump-to-rank.
+  const [sort, setSort] = useState<DiscoverSort>('default');
   const [chart, setChart] = useState<ChartId>('imdb250');
   const [topStatus, setTopStatus] = useState<TopStatusFilter>('all');
   const [topDecade, setTopDecade] = useState<TopDecade>('all');
@@ -97,16 +98,17 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
     [topRaw, chartMeta.kind, existingEntries, meta],
   );
   const topFiltered = useMemo(
-    () => (topRaw && topProgress ? filterTopList(topRaw, { status: topStatus, decade: topDecade, startRank: topStartRank }, topProgress.statusByImdb) : null),
-    [topRaw, topProgress, topStatus, topDecade, topStartRank],
+    () => (topRaw && topProgress ? filterTopList(topRaw, { status: topStatus, decade: topDecade, startRank: topStartRank, sort }, topProgress.statusByImdb) : null),
+    [topRaw, topProgress, topStatus, topDecade, topStartRank, sort],
   );
-  const topFilterKey = topFiltered ? `${chart}:${topStatus}:${topDecade}:${topStartRank}:${topFiltered.length}` : 'pending';
+  const topFilterKey = topFiltered ? `${chart}:${topStatus}:${topDecade}:${topStartRank}:${sort}:${topFiltered.length}` : 'pending';
 
   const { items: fetched, loading, loadingMore, error, errorCode, loadMoreError, hasMore, loadMore, fromLink, reasons, correctedTo, groups } = useTMDBDiscover(
     listTab,
     search,
     era,
     tab === 'top' ? { chart, filteredList: topFiltered, filterKey: topFilterKey } : undefined,
+    sort,
   );
   const effectiveError = error || (tab === 'top' && !isSearching && topRawError !== null);
   const effectiveErrorCode = topRawError ?? errorCode;
@@ -129,8 +131,20 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
   }), [existingEntries]);
 
   // Titles already in the list stay visible (marked "In list") unless the user hides them. Searching always shows everything.
+  // Movies/TV sort server-side via TMDB `sort_by`; Top 250 sorts the whole chart before TMDB resolution; Trending/Coming soon sort here.
   const hiding = hideListed && !isSearching && !fromLink;
-  const items = useMemo(() => (hiding ? fetched.filter((i) => !findExisting(i)) : fetched), [hiding, fetched, findExisting]);
+  const items = useMemo(() => {
+    const base = hiding ? fetched.filter((i) => !findExisting(i)) : fetched;
+    if (isSearching || fromLink || tab === 'movies' || tab === 'tv' || tab === 'top') return base;
+    return sortDiscoverItems(base, sort);
+  }, [hiding, fetched, findExisting, isSearching, fromLink, tab, sort]);
+
+  const sortedRecs = useMemo(() => {
+    if (sort === 'default') return recs;
+    const ordered = sortDiscoverItems(recs.map((r) => r.item), sort);
+    const byId = new Map(recs.map((r) => [`${r.item.media_type}-${r.item.id}`, r]));
+    return ordered.map((item) => byId.get(`${item.media_type}-${item.id}`)!).filter(Boolean);
+  }, [recs, sort]);
 
   // The long list is windowed: rows of cards (plus month headings on Coming soon), only those near the screen are rendered.
   const columns = useColumns();
@@ -360,7 +374,7 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
                     <option value="classic">Classic (&lt;1990)</option>
                   </select>
 
-                  {topRaw.length > 50 && topDecade === 'all' && topStatus === 'all' && (
+                  {topRaw.length > 50 && topDecade === 'all' && topStatus === 'all' && sort === 'default' && (
                     <div role="group" aria-label="Jump to rank" className="flex items-center gap-1">
                       <span style={{ color: 'var(--text-disabled)' }}>Jump:</span>
                       {JUMP_RANKS.filter((r) => r <= topRaw.length).map((r) => (
@@ -383,6 +397,17 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
               )}
             </div>
           )}
+          <select
+            aria-label="Sort by year"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as DiscoverSort)}
+            className="h-7 rounded-lg border px-2 text-xs font-semibold"
+            style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+          >
+            <option value="default">{tab === 'top' ? 'Sort: Chart rank' : tab === 'soon' ? 'Sort: Soonest first' : tab === 'foryou' ? 'Sort: Best match' : 'Sort: Popular'}</option>
+            <option value="year_desc">Sort: Newest year</option>
+            <option value="year_asc">Sort: Oldest year</option>
+          </select>
           {tab !== 'foryou' && (
             <label className="flex cursor-pointer items-center gap-1.5 select-none" style={{ color: 'var(--text-muted)' }}>
               <input type="checkbox" checked={hideListed} onChange={(e) => onHideListedChange(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--accent)]" />
@@ -427,9 +452,9 @@ export function DiscoverPage({ existingEntries, meta, sections, search, region, 
               Picked from what you rated highest and watched recently: <span style={{ color: 'var(--text-secondary)' }}>{seedTitles.slice(0, 5).join(', ')}{seedTitles.length > 5 ? '…' : ''}</span>.
               Titles you rated 4 or lower are ignored.
             </p>
-            <div className={GRID}>{recs.slice(0, recsShown).map((r) => card(r.item, r.because))}</div>
+            <div className={GRID}>{sortedRecs.slice(0, recsShown).map((r) => card(r.item, r.because))}</div>
             <LoadMore
-              hasMore={recsShown < recs.length} loading={false} error={false} count={recs.length}
+              hasMore={recsShown < sortedRecs.length} loading={false} error={false} count={sortedRecs.length}
               onLoadMore={() => setRecsShown((n) => n + REC_CHUNK)}
               endText="That's every pick we could match. Rate or watch more titles for better ones."
             />

@@ -29,7 +29,7 @@ describe('topPage', () => {
   it('labels ranks per chart', () => {
     expect(topRankLabel(7)).toBe('#7 on IMDb Top 250');
     expect(topRankLabel(1, 'imdb250-tv')).toBe('#1 on IMDb Top 250 TV');
-    expect(topRankLabel(3, 'oscars')).toBe('#3 on Oscar Best Picture');
+    expect(topRankLabel(3, 'oscars')).toBe('#3 on Oscar Best Picture Winners');
   });
 });
 
@@ -67,6 +67,8 @@ describe('computeTopProgress & filterTopList', () => {
     expect(filterTopList(sample, { status: 'unwatched', decade: 'all', startRank: 1 }, p.statusByImdb).map((i) => i.rank)).toEqual([2, 51]);
     expect(filterTopList(sample, { status: 'all', decade: 'classic', startRank: 1 }, p.statusByImdb).map((i) => i.rank)).toEqual([2]);
     expect(filterTopList(sample, { status: 'all', decade: 'all', startRank: 51 }, p.statusByImdb).map((i) => i.rank)).toEqual([51]);
+    expect(filterTopList(sample, { status: 'all', decade: 'all', startRank: 1, sort: 'year_desc' }, p.statusByImdb).map((i) => i.year)).toEqual([2021, 1994, 1972]);
+    expect(filterTopList(sample, { status: 'all', decade: 'all', startRank: 1, sort: 'year_asc' }, p.statusByImdb).map((i) => i.year)).toEqual([1972, 1994, 2021]);
   });
 });
 

@@ -1,4 +1,5 @@
 import type { TMDBItem } from '../hooks/useTMDBDiscover';
+import type { DiscoverSort } from './discoverFeeds';
 import type { MovieEntry, WatchMeta, WatchStatus } from '../types';
 import { findDuplicate } from './duplicates';
 import { findByImdb, getDetails, itemFromDetails, type TitleDetails, type TmdbKind } from './titleData';
@@ -23,7 +24,7 @@ export const TOP_CHARTS: readonly ChartMeta[] = [
   { id: 'imdb250',       label: 'IMDb Top 250',       shortLabel: 'IMDb Films',     kind: 'movie', subtitle: "IMDb's all-time top films, in IMDb's order · refreshed daily" },
   { id: 'imdb250-tv',    label: 'IMDb Top 250 TV',    shortLabel: 'IMDb TV',        kind: 'tv',    subtitle: "IMDb's all-time top series, in IMDb's order · refreshed daily" },
   { id: 'letterboxd250', label: 'Letterboxd Top 250', shortLabel: 'Letterboxd 250', kind: 'movie', subtitle: "Letterboxd's highest-rated narrative films · refreshed daily" },
-  { id: 'oscars',        label: 'Oscar Best Picture', shortLabel: 'Best Picture',   kind: 'movie', subtitle: 'Academy Award Best Picture winners · refreshed daily' },
+  { id: 'oscars',        label: 'Oscar Best Picture Winners', shortLabel: 'Oscar Winners', kind: 'movie', subtitle: 'Academy Award Best Picture winners · refreshed daily' },
 ];
 
 export const chartMetaOf = (id: ChartId): ChartMeta => TOP_CHARTS.find((c) => c.id === id) ?? TOP_CHARTS[0];
@@ -106,22 +107,30 @@ export interface TopFilterOptions {
   status: TopStatusFilter;
   decade: TopDecade;
   startRank: number;
+  sort?: DiscoverSort;
 }
 
-/** Filters the raw chart before resolving TMDB details so jump-to-rank & decade filters are instant. */
+/** Filters and optionally sorts the raw chart by year before resolving TMDB details. */
 export function filterTopList(
   list: TopListItem[],
   opts: TopFilterOptions,
   statusByImdb: Map<string, WatchStatus>,
 ): TopListItem[] {
-  return list.filter((item) => {
-    if (item.rank < opts.startRank) return false;
+  const sort = opts.sort ?? 'default';
+  const filtered = list.filter((item) => {
+    if (sort === 'default' && item.rank < opts.startRank) return false;
     if (!matchesDecade(item.year, opts.decade)) return false;
     const st = statusByImdb.get(item.imdb);
     if (opts.status === 'watched' && st !== 'watched') return false;
     if (opts.status === 'inlist' && !st) return false;
     if (opts.status === 'unwatched' && st === 'watched') return false;
     return true;
+  });
+  if (sort === 'default') return filtered;
+  return [...filtered].sort((a, b) => {
+    const ya = a.year ?? (sort === 'year_desc' ? -1 : 9999);
+    const yb = b.year ?? (sort === 'year_desc' ? -1 : 9999);
+    return (sort === 'year_desc' ? yb - ya : ya - yb) || a.rank - b.rank;
   });
 }
 

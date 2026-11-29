@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { tmdb, TMDB_IMG } from '../lib/tmdb';
 import { getDetails, itemFromDetails, findByImdb, type TmdbKind } from '../lib/titleData';
 import { parseTitleLink } from '../lib/links';
-import { fetchComingSoonPage, feedRequest, normalizeFeedItems, canLoadMore, mergePage, pullNextPage, type Era, type PageResult as BasePage } from '../lib/discoverFeeds';
+import { fetchComingSoonPage, feedRequest, normalizeFeedItems, canLoadMore, mergePage, pullNextPage, type DiscoverSort, type Era, type PageResult as BasePage } from '../lib/discoverFeeds';
 import { searchDiscover, searchDiscoverMore, type DiscoverGroup } from '../lib/discoverSearch';
 import { fetchTopPage, TopListError, type ChartId, type TopErrorCode, type TopListItem } from '../lib/topList';
 
@@ -113,7 +113,7 @@ export interface TopDiscoverOptions {
  * appends the next one without repeats (lib/discoverFeeds `mergePage`). Searching pages the plain title
  * matches too. Responses from a superseded tab, era or query are ignored.
  */
-export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era = 'recent', topOptions?: TopDiscoverOptions) {
+export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era = 'recent', topOptions?: TopDiscoverOptions, sort: DiscoverSort = 'default') {
   const [items, setItems] = useState<TMDBItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -216,7 +216,7 @@ export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era 
 
       // Trending / Movies / TV: lib/discoverFeeds `feedRequest`.
       const feed = async (page: number, signal: AbortSignal): Promise<PageResult> => {
-        const req = feedRequest(tab, era, page);
+        const req = feedRequest(tab, era, page, undefined, sort);
         const data = await tmdb<{ results?: unknown; total_pages?: number }>(req.path, req.params, signal);
         return { items: normalizeFeedItems(data.results, tab), more: canLoadMore(page, data.total_pages ?? 1) };
       };
@@ -231,7 +231,7 @@ export function useTMDBDiscover(tab: DiscoverTab, searchQuery: string, era: Era 
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [tab, searchQuery, era, topChart, topFilterKey]);
+  }, [tab, searchQuery, era, topChart, topFilterKey, sort]);
 
   /** Fetches the next page and appends it. Does nothing while a page is in flight or when there are no more. */
   const loadMore = useCallback(async () => {
