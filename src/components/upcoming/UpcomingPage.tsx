@@ -73,7 +73,7 @@ export function UpcomingPage({ entries, meta, onOpen, onResolved, onExported, on
     const blob = new Blob([buildIcs(events)], { type: 'text/calendar' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'cinetrack-upcoming.ics';
+    a.href = url; a.download = 'cinevisto-upcoming.ics';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     onExported(events.length);

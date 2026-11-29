@@ -31,13 +31,13 @@ describe('sign-in pending flag', () => {
   it('ignores an old mark (someone just opening the app much later) and clears it', () => {
     markSignInPending(1_000_000);
     expect(takeSignInPending(1_000_000 + 16 * 60_000)).toBe(false);
-    expect(store.has('cinetrack_signin_pending')).toBe(false);
+    expect(store.has('cinevisto_signin_pending')).toBe(false);
   });
   it('is false when nothing was started', () => {
     expect(takeSignInPending()).toBe(false);
   });
-  it('stays under the cinetrack_ prefix, so "Erase everything" removes it', () => {
+  it('stays under the cinevisto_ prefix, so "Erase everything" removes it', () => {
     markSignInPending();
-    for (const k of store.keys()) expect(k.startsWith('cinetrack_')).toBe(true);
+    for (const k of store.keys()) expect(k.startsWith('cinevisto_')).toBe(true);
   });
 });

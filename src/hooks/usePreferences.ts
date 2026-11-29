@@ -30,7 +30,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
 };
 
 export function usePreferences() {
-  const [stored, setStored] = useLocalStorage<Partial<Preferences>>('cinetrack_prefs', {});
+  const [stored, setStored] = useLocalStorage<Partial<Preferences>>('cinevisto_prefs', {});
   // Merge with defaults so preferences added in later versions get sensible values.
   const prefs: Preferences = { ...DEFAULT_PREFERENCES, ...(stored && typeof stored === 'object' ? stored : {}) };
 

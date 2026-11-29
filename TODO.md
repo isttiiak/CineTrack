@@ -71,10 +71,10 @@ and follow-ups. Tick them off as you go. Items marked *(optional)* can wait.
 - [x] **Two devices:** change different titles on a phone and a laptop at the same time; after a few
       seconds both should show both changes.
 - [ ] **Android share:** install the app (Chrome → Install app), then in the IMDb app open a title →
-      Share → CineTrack. The add dialog should open.
-- [ ] **Letterboxd import:** Letterboxd → Settings → Data → **Export your data** → in CineTrack open
+      Share → CineVisto. The add dialog should open.
+- [ ] **Letterboxd import:** Letterboxd → Settings → Data → **Export your data** → in CineVisto open
       Settings → Data → Import → choose the `.zip`.
-- [x] **Bookmarklet:** on a computer, open Settings → Quick add on the live site, drag **+ CineTrack**
+- [x] **Bookmarklet:** on a computer, open Settings → Quick add on the live site, drag **+ CineVisto**
       to the bookmarks bar, then click it on an IMDb page.
 - [x] **Old platform names:** a title you had marked Torrent or FTB should now show **Other**.
 - [x] **Phone check:** on an iPhone (or SE-sized screen) open Watchlist, Discover, a title's details,
@@ -154,11 +154,11 @@ it syncs once they can verify). Unenforce, then look at the *Invalid* numbers pe
 
 - [x] **Personal sub-watchlists** (e.g. "Vacation Watchlist", "Weekend Marathon"): group titles from your watchlist into named lists with progress bars, quick picker, drawer/bulk tagging, and `list:` search filter (synced via `WatchMeta.lists`).
 - [x] **Franchise / collection completion tracker.** Detect TMDB collections (`belongs_to_collection` / `collection/{id}`) in your watchlist and show completion progress with 1-click add for missing entries.
-- [x] **Year-in-review ("CineTrack Wrapped") & shareable taste card.** Client-side `<canvas>` PNG export of your yearly/all-time stats and Top 250 progress (zero backend, private by default).
+- [x] **Year-in-review ("CineVisto Wrapped") & shareable taste card.** Client-side `<canvas>` PNG export of your yearly/all-time stats and Top 250 progress (zero backend, private by default).
 - [x] **Time-budget "Quick Pick".** Zero-quota companion to AI *Tonight*: filter Plan-to-Watch titles by runtime budget and platform and roll a weighted random pick.
 - [x] **Ask about this title.** Spoiler-free AI companion in the details drawer, grounded in the TMDB synopsis, cast and your own notes/rating (so it can't invent plot details). Same two ways to be served as the other AI features (own key / shared allowance), one click per question.
 - [x] **Keyboard command palette (`⌘K`).** Fast launcher to jump to any title, switch tabs, run Tonight / Quick Pick, open Top 250, or export a backup.
-- [x] **Discover & quota extras.** Remember `era` per Discover tab in `cinetrack_prefs`, plus MDBList ratings batching to reduce shared daily quota usage.
+- [x] **Discover & quota extras.** Remember `era` per Discover tab in `cinevisto_prefs`, plus MDBList ratings batching to reduce shared daily quota usage.
 - [x] **Top 250 enhancements.** Personal Top 250 progress bar & status filter (All / Unwatched / In list / Watched), jump-to-rank & decade filters, Top 250 TV Shows toggle, automatic fallback MDBList lists, and curated chart switcher.
 - [ ] **"Why you'd like this" one-liners on For you.** Today each pick says "Because you liked X". A short AI sentence that ties the
       title to your taste stats (aggregate only, as the Taste summary does), generated on click or for the first few picks.

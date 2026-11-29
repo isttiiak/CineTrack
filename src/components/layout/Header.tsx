@@ -16,6 +16,7 @@ interface Props {
   onProfile: () => void;
   onForceSync: () => void;
   onRetrySync: () => void;
+  onBrandClick?: () => void;
 }
 
 function SyncIndicator({ status, cloudError, lastSync, onForceSync, onRetrySync }: Pick<Props, 'cloudError' | 'lastSync' | 'onForceSync' | 'onRetrySync'> & { status: SyncStatus }) {
@@ -45,7 +46,7 @@ function SyncIndicator({ status, cloudError, lastSync, onForceSync, onRetrySync 
   );
 }
 
-export function Header({ state, user, lastSync, syncStatus, cloudError, onSignIn, onSignOut, onSettings, onProfile, onForceSync, onRetrySync }: Props) {
+export function Header({ state, user, lastSync, syncStatus, cloudError, onSignIn, onSignOut, onSettings, onProfile, onForceSync, onRetrySync, onBrandClick }: Props) {
   // Count from entries (not meta values) so orphaned meta can't skew stats past 100%.
   const total = state.entries.length;
   const counts = { plan: 0, watching: 0, watched: 0 };
@@ -58,12 +59,17 @@ export function Header({ state, user, lastSync, syncStatus, cloudError, onSignIn
     <header className="sticky top-0 z-40 border-b backdrop-blur-xl" style={{ borderColor: 'var(--border-subtle)', background: 'color-mix(in srgb, var(--bg-base) 85%, transparent)' }}>
       <div className="mx-auto max-w-7xl px-4 py-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onBrandClick}
+            className="flex items-center gap-2.5 rounded-lg text-left transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+            title="CineVisto Watchlist"
+          >
             <img src="/favicon.svg" alt="" className="h-8 w-8 rounded-lg" />
             <h1 className="hidden text-lg font-bold tracking-tight text-[var(--text-primary)] min-[400px]:block">
-              Cine<span className="text-[var(--accent-text)]">Track</span>
+              Cine<span className="text-[var(--accent-text)]">Visto</span>
             </h1>
-          </div>
+          </button>
 
           <div className="hidden items-center gap-4 text-sm md:flex" style={{ color: 'var(--text-muted)' }}>
             <span><span className="font-mono text-base font-bold" style={{ color: 'var(--text-primary)' }}>{total}</span> total</span>

@@ -5,7 +5,7 @@ import { analyticsConfigured, browserOptedOut, clearAnalyticsCookies, setAnalyti
 import { awaitingConsent, useConsentVersion } from '@/lib/consent';
 import { Button } from '@/components/ui/button';
 
-export const PRIVACY_URL = 'https://github.com/isttiiak/CineTrack/blob/main/PRIVACY.md';
+export const PRIVACY_URL = '/privacy';
 
 /**
  * Opt-in prompt for visitors in the EU/EEA, UK and Switzerland (see lib/consent.ts). Shown only
@@ -32,10 +32,10 @@ export function ConsentBanner() {
         <BarChart3 className="mt-0.5 h-5 w-5 flex-shrink-0" style={{ color: 'var(--accent-text)' }} />
         <div className="min-w-0">
           <h2 id="consent-title" className="text-sm font-bold" style={{ color: 'var(--text-primary)', fontFamily: 'Syne, sans-serif' }}>
-            Help improve CineTrack?
+            Help improve CineVisto?
           </h2>
           <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            With your OK, CineTrack uses Google Analytics to count which features get used. It stores a random
+            With your OK, CineVisto uses Google Analytics to count which features get used. It stores a random
             identifier in your browser. It never includes your titles, notes or links, and the app works the same
             either way. You can change this any time in Settings → Privacy.{' '}
             <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-[var(--text-primary)]">Privacy note</a>

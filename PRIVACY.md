@@ -1,8 +1,8 @@
 # Privacy
 
-*Last updated: 2026-11-25*
+*Last updated: 2026-11-29*
 
-CineTrack is a personal watchlist app. It is built to keep your list yours: it works without an
+CineVisto is a personal watchlist app. It is built to keep your list yours: it works without an
 account, it has no ads, and it doesn't sell or share your data. This page says exactly what is
 stored and sent where. It describes the code in this repository; a fork or self-hosted copy
 may be set up differently, so check with whoever runs it.
@@ -27,7 +27,7 @@ you are signed in (it clears the signed-in list from that device).
 
 ## Anonymous usage statistics
 
-If the deployment has Firebase Analytics turned on, CineTrack sends anonymous usage events so the
+If the deployment has Firebase Analytics turned on, CineVisto sends anonymous usage events so the
 operator can see which features are used. Events are things like `status_changed`,
 `watchlist_entry_added`, `sign_in`, `platform_set`, `export_json`, with generic values such as
 the type (film/series), a count, or a rating number. **Titles, notes, links and search text are
@@ -73,7 +73,7 @@ Your ratings, notes, watch status, dates and saved links are **not** sent to TMD
 - AI search keeps one small record per account in Firestore: today's date and how many AI searches you have used (no search text). It is removed with the rest when you delete your account.
 - **Delete your account and all data**: Settings → Delete data → *Delete account*. It permanently removes
   your list and profile record from Firestore, your sign-in record (name, email address, photo link) from
-  Firebase Authentication, and everything CineTrack stored on that device. Google may ask you to sign in
+  Firebase Authentication, and everything CineVisto stored on that device. Google may ask you to sign in
   again first. You can download a backup beforehand. (If the app is unavailable, contact the operator.)
 - Remove the app's access to your Google account at
   [myaccount.google.com/permissions](https://myaccount.google.com/permissions).

@@ -244,7 +244,7 @@ export function ProfilePage({ state, user, aiEnabled, onOpenAiSettings, onClose 
               onClick={() => setShareOpen(true)}
               className="flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors hover:border-[var(--accent)] hover:text-[var(--accent-text)]"
               style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)', background: 'var(--bg-surface)' }}
-              title="Download or share your CineTrack Wrapped / Taste Card PNG"
+              title="Download or share your CineVisto Wrapped / Taste Card PNG"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{period === 'all' ? 'Share card' : `Wrapped ${period}`}</span>

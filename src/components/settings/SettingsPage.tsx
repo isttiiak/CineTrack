@@ -26,8 +26,8 @@ const regionName = (code: string) => {
   try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code; } catch { return code; }
 };
 
-const PRIVACY_URL = 'https://github.com/isttiiak/CineTrack/blob/main/PRIVACY.md';
-const REPO_URL = 'https://github.com/isttiiak/CineTrack';
+const PRIVACY_URL = '/privacy';
+const REPO_URL = 'https://github.com/isttiiak/CineVisto';
 
 type TabId = 'display' | 'streaming' | 'data' | 'ai' | 'privacy' | 'app' | 'delete' | 'about';
 const TABS: { id: TabId; label: string; icon: typeof Palette; danger?: boolean }[] = [
@@ -220,7 +220,7 @@ export function SettingsPage(props: SettingsPageProps) {
         items={[
           `Your list (${titles}) in the cloud, with everything saved on it`,
           'Your profile record and your sign-in record (name, email address, photo link)',
-          'Everything CineTrack stored on this device: list, settings, offline copy, cookies',
+          'Everything CineVisto stored on this device: list, settings, offline copy, cookies',
           'Other devices keep nothing once they sync or are signed out',
         ]}
         confirmLabel="Delete my account"
@@ -340,7 +340,7 @@ function DataTab({ entryCount, onExport, onImport, onPasteList }: SettingsPagePr
         </div>
       </Card>
 
-      <Card title="Import" description="Accepts a CineTrack backup (.json) or spreadsheet (.csv), or your Letterboxd / IMDb export (.zip or .csv).">
+      <Card title="Import" description="Accepts a CineVisto backup (.json) or spreadsheet (.csv), or your Letterboxd / IMDb export (.zip or .csv).">
         <div className="grid gap-2 p-3 sm:grid-cols-2">
           <button onClick={onImport} className={outlineBtn} style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}><Upload className="h-4 w-4" /> Import a file</button>
           <button onClick={onPasteList} className={outlineBtn} style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}><ListPlus className="h-4 w-4" /> Paste a list of titles</button>
@@ -353,22 +353,22 @@ function DataTab({ entryCount, onExport, onImport, onPasteList }: SettingsPagePr
       >
         <ul className="space-y-3 px-3 pb-3 pt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
           <li>
-            <b style={{ color: 'var(--text-primary)' }}>Paste anywhere.</b> Copy an IMDb or TMDB link (or a list, one title per line) and press Ctrl/⌘+V on any CineTrack screen.
+            <b style={{ color: 'var(--text-primary)' }}>Paste anywhere.</b> Copy an IMDb or TMDB link (or a list, one title per line) and press Ctrl/⌘+V on any CineVisto screen.
           </li>
           <li>
-            <b style={{ color: 'var(--text-primary)' }}>Android share.</b> Install the app, then in the IMDb app choose Share → CineTrack.
+            <b style={{ color: 'var(--text-primary)' }}>Android share.</b> Install the app, then in the IMDb app choose Share → CineVisto.
           </li>
           <li className="touch:hidden">
             <b style={{ color: 'var(--text-primary)' }}>Bookmarklet (computer).</b>
             <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-xs" style={{ color: 'var(--text-muted)' }}>
               <li>Show your bookmarks bar (Ctrl/⌘+Shift+B in Chrome, Edge and Firefox).</li>
               <li>Drag the button below onto the bar.</li>
-              <li>On an IMDb, TMDB or Letterboxd title page, click it. CineTrack opens in a new tab with that title ready to add.</li>
+              <li>On an IMDb, TMDB or Letterboxd title page, click it. CineVisto opens in a new tab with that title ready to add.</li>
             </ol>
             <div className="mt-2"><BookmarkletLink /></div>
             <p className="mt-2 text-xs" style={{ color: 'var(--text-muted)' }}>
               The bookmark points at this address ({window.location.origin}). Create it on the site you actually use. If a site
-              blocks bookmarklets, copy its address and paste it into CineTrack instead.
+              blocks bookmarklets, copy its address and paste it into CineVisto instead.
             </p>
           </li>
         </ul>
@@ -378,7 +378,7 @@ function DataTab({ entryCount, onExport, onImport, onPasteList }: SettingsPagePr
 }
 
 /**
- * "+ CineTrack" bookmarklet: opens the app with the current page's URL and title, which the
+ * "+ CineVisto" bookmarklet: opens the app with the current page's URL and title, which the
  * share-target handling turns into an add dialog. The href is set after mount because React
  * warns about javascript: URLs in JSX.
  */
@@ -397,7 +397,7 @@ function BookmarkletLink() {
       style={{ borderColor: 'var(--accent)', color: 'var(--accent-text)' }}
       title="Drag me to your bookmarks bar"
     >
-      <Bookmark className="h-4 w-4" /> + CineTrack
+      <Bookmark className="h-4 w-4" /> + CineVisto
     </a>
   );
 }
@@ -452,10 +452,10 @@ function AppTab() {
 
   return (
     <>
-      <Card title="Install CineTrack" description="Opens like a normal app from your home screen or dock, works offline, and on Android it appears in the Share menu.">
+      <Card title="Install CineVisto" description="Opens like a normal app from your home screen or dock, works offline, and on Android it appears in the Share menu.">
         <div className="p-3 text-sm" style={{ color: 'var(--text-secondary)' }}>
           {standalone || installed ? (
-            <p className="flex items-center gap-2"><CheckSquare className="h-4 w-4 text-emerald-400" /> CineTrack is installed on this device.</p>
+            <p className="flex items-center gap-2"><CheckSquare className="h-4 w-4 text-emerald-400" /> CineVisto is installed on this device.</p>
           ) : canInstall ? (
             <Button onClick={() => { void promptInstall().then((ok) => setMsg(ok ? 'Installing…' : null)); }}><Download className="h-4 w-4" /> Install app</Button>
           ) : ios ? (
@@ -534,7 +534,7 @@ function DeleteTab({ user, entryCount, onSelectToDelete, onAsk }: SettingsPagePr
 
 function AboutTab() {
   return (
-    <Card title="About CineTrack">
+    <Card title="About CineVisto">
       {/* Attribution required by the TMDB API terms. */}
       <div className="space-y-3 p-3 text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
         <p>
@@ -545,9 +545,9 @@ function AboutTab() {
         </p>
         <p>
           Open source:{' '}
-          <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-[var(--text-primary)]">github.com/isttiiak/CineTrack</a>
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-[var(--text-primary)]">github.com/isttiiak/CineVisto</a>
           {' · '}
-          <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-[var(--text-primary)]">Privacy</a>
+          <a href={PRIVACY_URL} className="underline hover:text-[var(--text-primary)]">Privacy &amp; Terms</a>
         </p>
         <p className="font-mono text-xs">Version {__APP_VERSION__}</p>
       </div>

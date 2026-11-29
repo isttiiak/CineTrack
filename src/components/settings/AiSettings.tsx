@@ -83,7 +83,7 @@ export function AiSettings({ prefs, onPrefChange, user }: { prefs: Preferences; 
 
       <Card
         title="Your own Groq key"
-        description={<>Optional. With your own free key the app talks to Groq straight from this browser: no daily limit from CineTrack, no sign-in needed, and the key never reaches CineTrack's servers. Groq's free plan has its own limits.{' '}
+        description={<>Optional. With your own free key the app talks to Groq straight from this browser: no daily limit from CineVisto, no sign-in needed, and the key never reaches CineVisto's servers. Groq's free plan has its own limits.{' '}
           <a href={GROQ_KEYS_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline hover:text-[var(--text-primary)]">Get a key <ExternalLink className="h-3 w-3" /></a></>}
       >
         <div className="space-y-3 p-3">
@@ -114,7 +114,7 @@ export function AiSettings({ prefs, onPrefChange, user }: { prefs: Preferences; 
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
             Stored in this browser only: not in your account, not synced to other devices, not in backups. Anyone using this
             browser profile can use it, so remove it on a shared computer. Browsers can't hide a stored key from the page itself;
-            CineTrack's strict content-security policy is what protects it. You can revoke the key any time in the Groq console.
+            CineVisto's strict content-security policy is what protects it. You can revoke the key any time in the Groq console.
           </p>
         </div>
       </Card>
@@ -156,13 +156,13 @@ export function AiSettings({ prefs, onPrefChange, user }: { prefs: Preferences; 
         <Card title="Without your own key">
           <p className="p-3 text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
             {user
-              ? 'You are signed in, so you can use CineTrack\'s shared AI: a small number of requests a day (it shows how many are left). The model is chosen by CineTrack.'
-              : 'Sign in with Google to use CineTrack\'s shared AI with a small daily allowance, or add your own free Groq key above to use AI without signing in.'}
+              ? 'You are signed in, so you can use CineVisto\'s shared AI: a small number of requests a day (it shows how many are left). The model is chosen by CineVisto.'
+              : 'Sign in with Google to use CineVisto\'s shared AI with a small daily allowance, or add your own free Groq key above to use AI without signing in.'}
           </p>
         </Card>
       )}
 
-      <Card title="What AI sees" description="Only what you click AI on, sent to Groq (directly with your key, or through CineTrack's server with the shared one):">
+      <Card title="What AI sees" description="Only what you click AI on, sent to Groq (directly with your key, or through CineVisto's server with the shared one):">
         <ul className="list-disc space-y-1 px-8 pb-3 pt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
           <li><b>Ask AI</b> (Discover) and <b>filter</b> (your list): the sentence you typed.</li>
           <li><b>Tonight</b>: your mood plus titles, years, genres and ratings from your Plan to Watch list (not notes, dates or links).</li>

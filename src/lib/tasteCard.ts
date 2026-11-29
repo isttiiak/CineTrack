@@ -11,13 +11,13 @@ export interface TasteCardData {
   insight?: string;
 }
 
-/** Pure data builder for the shareable CineTrack Wrapped / Taste Card PNG. */
+/** Pure data builder for the shareable CineVisto Wrapped / Taste Card PNG. */
 export function buildTasteCardData(stats: Stats, period: Period, userName?: string): TasteCardData {
   const isAll = period === 'all';
-  const eyebrow = isAll ? 'CINETRACK · TASTE CARD' : `CINETRACK WRAPPED · ${period}`;
+  const eyebrow = isAll ? 'CINEVISTO · TASTE CARD' : `CINEVISTO WRAPPED · ${period}`;
   const title = userName?.trim() ? `${userName.trim()}'s ${isAll ? 'Cinema Profile' : `${period} in Film & TV`}` : (isAll ? 'My Cinema Profile' : `${period} in Film & TV`);
   const subtitle = `${stats.total} titles in library · ${stats.byStatus.watched} watched · ${stats.byStatus.plan} planned`;
-  const filename = isAll ? 'cinetrack-taste-card.png' : `cinetrack-wrapped-${period}.png`;
+  const filename = isAll ? 'cinevisto-taste-card.png' : `cinevisto-wrapped-${period}.png`;
 
   const avgVal = stats.avgRating !== null ? `${stats.avgRating.toFixed(1)}/10` : '—';
   const vsSub = stats.vsImdb !== null
@@ -270,7 +270,7 @@ export async function renderTasteCardPng(data: TasteCardData): Promise<Blob> {
   // Footer
   ctx.fillStyle = '#64748b';
   ctx.font = '600 22px ui-sans-serif, system-ui, -apple-system, sans-serif';
-  ctx.fillText('Tracked privately on CineTrack', 72, H - 56);
+  ctx.fillText('Tracked privately on CineVisto', 72, H - 56);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG export failed'))), 'image/png');

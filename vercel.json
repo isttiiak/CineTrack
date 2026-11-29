@@ -64,6 +64,10 @@
     {
       "source": "/__/auth/:path*",
       "destination": "https://cinetrack-da621.firebaseapp.com/__/auth/:path*"
+    },
+    {
+      "source": "/((?!api/|__/auth/|.*\\..*).*)",
+      "destination": "/index.html"
     }
   ]
 }

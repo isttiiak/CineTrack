@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, '..');
 const api = join(root, 'api');
 const sources = readdirSync(api).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
 const functions = sources.filter((f) => !f.startsWith('_'));   // "_" files are shared helpers, not endpoints
-const out = mkdtempSync(join(tmpdir(), 'cinetrack-api-'));
+const out = mkdtempSync(join(tmpdir(), 'cinevisto-api-'));
 let failed = false;
 
 try {

@@ -26,10 +26,13 @@ describe('topPage', () => {
     expect(topPage(list, 2).more).toBe(true);
     expect(topPage(list, 9).items).toEqual([]);
   });
-  it('labels ranks per chart', () => {
+  it('labels ranks per chart across Top 250 and Awards', () => {
     expect(topRankLabel(7)).toBe('#7 on IMDb Top 250');
     expect(topRankLabel(1, 'imdb250-tv')).toBe('#1 on IMDb Top 250 TV');
+    expect(topRankLabel(2, 'sight-and-sound')).toBe('#2 on Sight & Sound Greatest Films');
     expect(topRankLabel(3, 'oscars')).toBe('#3 on Oscar Best Picture Winners');
+    expect(topRankLabel(1, 'cannes')).toBe("#1 on Cannes Palme d'Or Winners");
+    expect(topRankLabel(4, 'emmy-drama')).toBe('#4 on Emmy Outstanding Drama Series');
   });
 });
 

@@ -378,17 +378,17 @@ export function useWatchlist(uid: string | null) {
     const date = new Date().toISOString().slice(0, 10);
     switch (format) {
       case 'csv':
-        downloadText(buildSpreadsheetCsv(state), `cinetrack-${date}.csv`, 'text/csv');
+        downloadText(buildSpreadsheetCsv(state), `cinevisto-${date}.csv`, 'text/csv');
         return state.entries.length;
       case 'letterboxd-watched':
       case 'letterboxd-watchlist': {
         const which = format === 'letterboxd-watched' ? 'watched' : 'watchlist';
         const { csv, count } = buildLetterboxdCsv(state, which);
-        downloadText(csv, `cinetrack-letterboxd-${which}-${date}.csv`, 'text/csv');
+        downloadText(csv, `cinevisto-letterboxd-${which}-${date}.csv`, 'text/csv');
         return count;
       }
       default:
-        downloadText(JSON.stringify(buildJsonExport(state, { source: window.location.origin }), null, 2), `cinetrack-backup-${date}.json`, 'application/json');
+        downloadText(JSON.stringify(buildJsonExport(state, { source: window.location.origin }), null, 2), `cinevisto-backup-${date}.json`, 'application/json');
         return state.entries.length;
     }
   }, []);
@@ -398,7 +398,7 @@ export function useWatchlist(uid: string | null) {
     try {
       let raw = JSON.parse(json);
       if (Array.isArray(raw)) raw = { entries: raw };
-      if (raw && typeof raw === 'object' && raw.app === 'cinetrack') {
+      if (raw && typeof raw === 'object' && (raw.app === 'cinevisto' || raw.app === 'cinetrack')) {
         // Version 2 files carry the exact state in `data` (lossless); a file with only the
         // readable `titles` (hand-edited or made by another tool) is rebuilt from those.
         if (raw.data && typeof raw.data === 'object') raw = raw.data;

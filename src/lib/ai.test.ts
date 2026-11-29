@@ -30,11 +30,11 @@ describe('own key and model settings', () => {
   it('treats the default as "no choice", so a future change of default reaches everyone who never chose', () => {
     setSelectedModel('qwen/qwen3.8-27b');
     setSelectedModel(DEFAULT_MODEL);
-    expect(storage._m.has('cinetrack_ai_model')).toBe(false);
+    expect(storage._m.has('cinevisto_ai_model')).toBe(false);
   });
-  it('stays under the cinetrack_ prefix, so "Erase everything" removes it', () => {
+  it('stays under the cinevisto_ prefix, so "Erase everything" removes it', () => {
     setOwnKey(KEY); setSelectedModel('x/y');
-    for (const k of storage._m.keys()) expect(k.startsWith('cinetrack_'), k).toBe(true);
+    for (const k of storage._m.keys()) expect(k.startsWith('cinevisto_'), k).toBe(true);
   });
   it('picks the mode: own key wins, else sign-in, else none', () => {
     expect(aiMode(false)).toBe('none');
@@ -51,7 +51,7 @@ describe('own key and model settings', () => {
 });
 
 describe('runAiTask with an own key', () => {
-  it('calls Groq directly with the key, the chosen model first, and never CineTrack\'s server', async () => {
+  it('calls Groq directly with the key, the chosen model first, and never CineVisto\'s server', async () => {
     setOwnKey(KEY); setSelectedModel('qwen/qwen3.8-27b');
     const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => chat({ query: 'genre:comedy status:plan', summary: 'Unwatched comedies' }));
     vi.stubGlobal('fetch', fetchMock);
@@ -90,7 +90,7 @@ describe('runAiTask with an own key', () => {
     const input = { mood: 'light', candidates: [{ i: 0, t: 'A', y: '2020', g: 'Comedy', m: 90, k: 'film' as const, r: 7 }] };
     await runAiTask('tonight', input); await runAiTask('tonight', input);
     expect(tonight).toHaveBeenCalledTimes(2);
-    expect(storage.getItem('cinetrack_ai_cache') ?? '').not.toContain('Comedy');             // the list never lands in the cache
+    expect(storage.getItem('cinevisto_ai_cache') ?? '').not.toContain('Comedy');             // the list never lands in the cache
   });
 
   it('turns an unusable model answer into a null result, not an error', async () => {

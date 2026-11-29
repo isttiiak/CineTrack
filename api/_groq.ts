@@ -1,5 +1,5 @@
 /**
- * Groq transport, shared by the server (api/_ai.ts, with CineTrack's key) and the browser
+ * Groq transport, shared by the server (api/_ai.ts, with CineVisto's key) and the browser
  * (src/lib/ai.ts, with the user's own key, called directly so that key never reaches our server).
  * Pure: no Node or browser globals beyond `fetch` and `AbortSignal`.
  */

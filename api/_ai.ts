@@ -2,7 +2,7 @@
  * AI core for the server, shared by the Vercel function (api/ai.ts) and the Vite dev/preview server.
  * (Files starting with "_" in api/ are not deployed as functions.)
  *
- * This is the "shared key" path: CineTrack's Groq key, signed-in users only, a small daily allowance.
+ * This is the "shared key" path: CineVisto's Groq key, signed-in users only, a small daily allowance.
  * (Users with their own Groq key skip it: the browser calls Groq directly, src/lib/ai.ts.) What the
  * model is asked to do, and how its answer is validated, lives in api/_aiTasks.ts.
  *

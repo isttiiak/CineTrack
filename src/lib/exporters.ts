@@ -80,7 +80,7 @@ export function buildJsonExport(state: WatchlistState, opts: { now?: Date; sourc
   const titles = state.entries.map((e) => toExportedTitle(e, state.meta[e.id]));
   const count = (s: ExportedTitle['status']) => titles.filter((t) => t.status === s).length;
   return {
-    app: 'cinetrack',
+    app: 'cinevisto',
     version: EXPORT_VERSION,
     exportedAt: (opts.now ?? new Date()).toISOString(),
     ...(opts.source ? { source: opts.source } : {}),

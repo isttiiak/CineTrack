@@ -12,13 +12,13 @@ const header = (r: Rule, key: string) => r.headers.find((h) => h.key === key)?.v
 
 describe('vercel.json headers', () => {
   it('gives each path exactly one set of security headers (no overlap to guess the precedence of)', () => {
-    for (const p of ['/', '/index.html', '/assets/index-abc.js', '/manifest.json', '/sw.js', '/api/ai', '/__/auth/handler', '/__/auth/iframe', '/__/auth/handler.js']) {
+    for (const p of ['/', '/watchlist', '/discover', '/privacy', '/index.html', '/assets/index-abc.js', '/manifest.json', '/sw.js', '/api/ai', '/__/auth/handler', '/__/auth/iframe', '/__/auth/handler.js']) {
       expect(matching(p), p).toHaveLength(1);
     }
   });
 
   it('keeps the app\'s pages unframable and script-strict', () => {
-    for (const p of ['/', '/assets/index-abc.js', '/__/other']) {
+    for (const p of ['/', '/watchlist', '/discover', '/privacy', '/assets/index-abc.js', '/__/other']) {
       const [rule] = matching(p);
       const csp = header(rule, 'Content-Security-Policy');
       expect(header(rule, 'X-Frame-Options'), p).toBe('DENY');
@@ -47,7 +47,16 @@ describe('vercel.json rewrites', () => {
     const r = config.rewrites.find((x) => x.source === '/__/auth/:path*');
     expect(r?.destination).toMatch(/^https:\/\/[a-z0-9-]+\.firebaseapp\.com\/__\/auth\/:path\*$/);
   });
-  it('rewrites nothing else', () => {
-    expect(config.rewrites).toHaveLength(1);
+  it('adds an SPA fallback rewrite for app routes while leaving /api/*, /__/auth/* and static files untouched', () => {
+    expect(config.rewrites).toHaveLength(2);
+    const spa = config.rewrites[1];
+    expect(spa.destination).toBe('/index.html');
+    const re = new RegExp(`^${spa.source}$`);
+    for (const appPath of ['/watchlist', '/discover', '/privacy']) {
+      expect(re.test(appPath), appPath).toBe(true);
+    }
+    for (const excluded of ['/api/tmdb', '/api/toplist', '/__/auth/handler', '/manifest.json', '/sw.js', '/assets/index-abc.js']) {
+      expect(re.test(excluded), excluded).toBe(false);
+    }
   });
 });

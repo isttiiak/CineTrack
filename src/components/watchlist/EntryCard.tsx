@@ -59,6 +59,8 @@ export function EntryCard({ entry, meta, selectMode, selected, onOpen, onToggleS
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
+      whileHover={{ y: -3 }}
+      whileTap={{ scale: 0.985 }}
       transition={{ duration: 0.2 }}
       role="button"
       tabIndex={0}
@@ -67,7 +69,7 @@ export function EntryCard({ entry, meta, selectMode, selected, onOpen, onToggleS
       onClick={selectMode ? onToggleSelect : onOpen}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); (selectMode ? onToggleSelect : onOpen)(); } }}
       className={cn(
-        'group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border transition-colors',
+        'group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border transition-[border-color,box-shadow] duration-200 hover:border-brand/50 hover:shadow-[0_10px_28px_-10px_rgb(var(--accent-rgb)/0.32)]',
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60',
       )}
       style={{

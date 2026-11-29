@@ -71,7 +71,7 @@ export interface Ratings {
   trakt?: number;
 }
 
-const RATINGS_KEY = 'cinetrack_ratings_v1';
+const RATINGS_KEY = 'cinevisto_ratings_v1';
 const RATINGS_TTL = 7 * 24 * 3600 * 1000;
 const RATINGS_MAX = 600;
 const ratingsMemory = new Map<string, Promise<Ratings | null>>();

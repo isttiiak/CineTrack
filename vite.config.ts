@@ -42,7 +42,7 @@ function apiRoutes(env: Record<string, string>): Plugin {
     res.end(await response.text());
   };
   return {
-    name: 'cinetrack-api-routes',
+    name: 'cinevisto-api-routes',
     configureServer: (server) => { server.middlewares.use(middleware); },
     configurePreviewServer: (server) => { server.middlewares.use(middleware); },
   };
@@ -66,7 +66,7 @@ function vercelHeaderRules(): { test: RegExp; headers: Record<string, string> }[
 function previewHeaders(): Plugin {
   const rules = vercelHeaderRules();
   return {
-    name: 'cinetrack-preview-headers',
+    name: 'cinevisto-preview-headers',
     configurePreviewServer: (server) => {
       server.middlewares.use((req, res, next) => {
         const pathname = req.url?.split('?')[0] ?? '/';
@@ -95,7 +95,7 @@ function authHelperProxy(env: Record<string, string>): Plugin {
     res.end(Buffer.from(await response.arrayBuffer()));
   };
   return {
-    name: 'cinetrack-auth-helper-proxy',
+    name: 'cinevisto-auth-helper-proxy',
     configureServer: (server) => { server.middlewares.use(middleware); },
     configurePreviewServer: (server) => { server.middlewares.use(middleware); },
   };
@@ -161,7 +161,7 @@ export default defineConfig(({ mode }) => {
               urlPattern: ({ url, sameOrigin }) => sameOrigin && (url.pathname === '/api/tmdb' || url.pathname === '/api/ratings' || url.pathname === '/api/toplist'),
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'cinetrack-api',
+                cacheName: 'cinevisto-api',
                 networkTimeoutSeconds: 6,
                 expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 7, purgeOnQuotaError: true },
                 cacheableResponse: { statuses: [200] },
