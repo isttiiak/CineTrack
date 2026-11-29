@@ -55,7 +55,7 @@ describe('vercel.json rewrites', () => {
     for (const appPath of ['/watchlist', '/discover', '/privacy']) {
       expect(re.test(appPath), appPath).toBe(true);
     }
-    for (const excluded of ['/api/tmdb', '/api/toplist', '/__/auth/handler', '/manifest.json', '/sw.js', '/assets/index-abc.js']) {
+    for (const excluded of ['/api/tmdb', '/api/toplist', '/__/auth/handler', '/manifest.json', '/sw.js', '/robots.txt', '/sitemap.xml', '/assets/index-abc.js']) {
       expect(re.test(excluded), excluded).toBe(false);
     }
   });

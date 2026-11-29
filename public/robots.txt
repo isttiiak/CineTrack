@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /__/auth/
+
+Sitemap: https://cinevisto.vercel.app/sitemap.xml
