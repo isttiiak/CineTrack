@@ -1,14 +1,28 @@
 # Changelog
 
-All notable changes to CineTrack. Dates are `YYYY-MM-DD`. Versions follow
+All notable changes to CineVisto (formerly CineTrack). Dates are `YYYY-MM-DD`. Versions follow
 [Semantic Versioning](https://semver.org/). Earlier history: see the
-[v1.0.0 release](https://github.com/isttiiak/CineTrack/releases/tag/v1.0.0).
+[v1.0.0 release](https://github.com/isttiiak/CineVisto/releases/tag/v1.0.0).
 
-## [Unreleased]
+## [2.0.0] - 2026-11-29
+
+Major rebrand from **CineTrack** to **CineVisto**, a clean multi-page architecture with an animated landing page, a dedicated Awards hub, unified Upcoming schedule, and colorful interactive Framer Motion polish.
 
 ### Added
 
-- **Discover → Top 250.** IMDb's all-time top films in IMDb's own order, each card marked with its rank (`#12 on IMDb Top 250`). IMDb has no free API, so the chart is read from a public MDBList list that mirrors it, through a new `/api/toplist` function (cached for a day, so it costs only a few of the shared MDBList requests). It needs `MDBLIST_API_KEY`; `TOPLIST_IMDB250` can point it at another list. Each title is checked against its IMDb id, so a wrong id in the list can't show the wrong film. If MDBList is unavailable (for example its daily limit is used up) the tab says so and the rest of Discover is unaffected.
+- **Animated Landing Page (`/`)**: Moving ambient aurora backdrop, continuous curated-charts marquee ticker, interactive floating hero preview (Watchlist, Awards progress bars, and clickable Tonight AI roller), colorful feature bento grid, "Why CineVisto?" principles, and direct CTAs — all respecting `prefers-reduced-motion`.
+- **Multi-page routing (`/`, `/watchlist`, `/discover`, `/privacy`)**: Zero-dependency History API router with Vercel SPA fallback rewrite (keeping `/api/*`, `/__/auth/*`, and static assets untouched), PWA `start_url: /watchlist`, automatic routing of returning signed-in/PWA users from `/` to `/watchlist`, and clean forwarding for `/?url=…` (Android Share Target / bookmarklet) and `/?tab=…`.
+- **In-app Privacy Policy & Terms of Use (`/privacy`)**: Dedicated readable page accessible from the landing page, app footer, consent banner, and Settings.
+- **Discover → Dedicated `Awards` tab**: Track personal completion across **Oscar Best Picture Winners**, **Cannes Palme d'Or**, **BAFTA Best Film**, **Golden Globes**, and **Emmy Outstanding Drama Series**, with colorful themed progress bars, status/decade/year-sort filters, and automatic fallback MDBList mirrors.
+- **Discover → Top 250 expansion**: 4 curated charts — **IMDb Films**, **IMDb TV**, **Letterboxd 250**, and **Sight & Sound** (2022 Critics' Poll), with personal progress tracking and jump-to-rank.
+- **Discover → Unified `Upcoming` tab**: Merged the old top-level Upcoming tab into Discover with a 2-pill toggle between **My Schedule** (watchlist next episodes, premieres, returning shows + `.ics` calendar export) and **Coming Soon** (TMDB global monthly releases).
+- **Personal sub-watchlists, Franchise Collection tracker, CineVisto Wrapped / Taste Card PNG export, Quick Pick, Ask About This Title, and Command Palette (`⌘K`)**.
+
+### Changed
+
+- **Full Rebrand (`CineTrack` → `CineVisto`)**: Renamed across UI copy, `<title>`, OG/Twitter meta tags, PWA manifest, `package.json`, Wrapped/Taste Card PNG exports, backup/CSV/ICS filenames (`cinevisto-backup-…`), and docs (`README.md`, `PRIVACY.md`, `CLAUDE.md`, `TODO.md`).
+- **Seamless localStorage migration**: Storage keys moved to `cinevisto_*` with an automatic one-time migration from legacy `cinetrack_*` keys on startup; legacy CineTrack JSON backups remain importable.
+- **Colorful & interactive UI polish**: Shared-layout Framer Motion animated tab & chart pills (`layoutId`), per-chart/award theme accents, lively hover lift/glow on cards, and global `<MotionConfig reducedMotion="user">`.
 
 ### Security
 

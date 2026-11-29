@@ -8,7 +8,7 @@ A personal movie and TV series watchlist, awards tracker, and cinema discovery h
 
 
 
-**Live:** [cine-track-silk.vercel.app](https://cine-track-silk.vercel.app)
+**Live:** [cinevisto.vercel.app](https://cinevisto.vercel.app)
 
 ---
 
