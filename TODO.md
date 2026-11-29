@@ -158,7 +158,7 @@ it syncs once they can verify). Unenforce, then look at the *Invalid* numbers pe
 - [x] **Time-budget "Quick Pick".** Zero-quota companion to AI *Tonight*: filter Plan-to-Watch titles by runtime budget and platform and roll a weighted random pick.
 - [x] **Ask about this title.** Spoiler-free AI companion in the details drawer, grounded in the TMDB synopsis, cast and your own notes/rating (so it can't invent plot details). Same two ways to be served as the other AI features (own key / shared allowance), one click per question.
 - [x] **Keyboard command palette (`⌘K`).** Fast launcher to jump to any title, switch tabs, run Tonight / Quick Pick, open Top 250, or export a backup.
-- [ ] **Discover & quota extras.** Remember `era` per Discover tab in `cinetrack_prefs`, plus MDBList ratings batching to reduce shared daily quota usage.
+- [x] **Discover & quota extras.** Remember `era` per Discover tab in `cinetrack_prefs`, plus MDBList ratings batching to reduce shared daily quota usage.
 - [ ] **Top 250 enhancements.** Personal Top 250 progress bar & status filter (All / Unwatched / In list / Watched), jump-to-rank & decade filters, Top 250 TV Shows toggle, automatic fallback MDBList lists, and curated chart switcher.
 - [ ] **"Why you'd like this" one-liners on For you.** Today each pick says "Because you liked X". A short AI sentence that ties the
       title to your taste stats (aggregate only, as the Taste summary does), generated on click or for the first few picks.
@@ -181,7 +181,7 @@ it syncs once they can verify). Unenforce, then look at the *Invalid* numbers pe
       override `TOPLIST_IMDB250` with another public list from mdblist.com.
 - [ ] **Watch the ratings quota** (MDBList ~1000 requests a day for everyone). Cards now fetch ratings only after half a second in view, but longer
       scrolling means more titles seen. If "ratings unavailable" starts showing up, batch the lookups or lower the cap.
-- [ ] **Remember the era** (New / Last 5 years / All time) per tab between visits; today it resets on reload.
+- [x] **Remember the era** (New / Last 5 years / All time) per tab between visits (saved in `cinetrack_prefs`).
 
 ## Known and accepted (reviewed 2026-11-13)
 

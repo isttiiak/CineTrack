@@ -36,6 +36,10 @@ interface Props {
   initialTab?: Tab;           // e.g. 'soon' when arriving from the Upcoming tab
   hideListed: boolean;        // leave titles that are already in the list out of the feeds
   onHideListedChange: (value: boolean) => void;
+  movieEra: Era;
+  tvEra: Era;
+  onMovieEraChange: (era: Era) => void;
+  onTvEraChange: (era: Era) => void;
 }
 
 type Tab = DiscoverTab | 'foryou';
@@ -52,13 +56,14 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
 const REC_CHUNK = 18;
 const GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6';
 
-export function DiscoverPage({ existingEntries, meta, sections, search, region, myServices, openFirstResult, onOpenedFirstResult, onAdd, onEdit, signedIn, aiEnabled, onSignIn, onOpenAiSettings, initialTab = 'trending', hideListed, onHideListedChange }: Props) {
+export function DiscoverPage({ existingEntries, meta, sections, search, region, myServices, openFirstResult, onOpenedFirstResult, onAdd, onEdit, signedIn, aiEnabled, onSignIn, onOpenAiSettings, initialTab = 'trending', hideListed, onHideListedChange, movieEra, tvEra, onMovieEraChange, onTvEraChange }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab);
   useEffect(() => { setTab(initialTab); }, [initialTab]);
   const listTab: DiscoverTab = tab === 'foryou' ? 'trending' : tab;
   const isSearching = search.trim().length > 1;
   const showForYou = tab === 'foryou' && !isSearching;
-  const [era, setEra] = useState<Era>('recent');
+  const era: Era = tab === 'tv' ? tvEra : movieEra;
+  const setEra = (next: Era) => (tab === 'tv' ? onTvEraChange(next) : onMovieEraChange(next));
   const { items: fetched, loading, loadingMore, error, loadMoreError, hasMore, loadMore, fromLink, reasons, correctedTo, groups } = useTMDBDiscover(listTab, search, era);
   const { recs, loading: recsLoading, hasSeeds, seedTitles } = useRecommendations(existingEntries, meta, showForYou);
   // "For you" is computed in one go; it is shown a chunk at a time so it scrolls like the other tabs.

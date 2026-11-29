@@ -726,6 +726,10 @@ export default function App() {
               initialTab={discoverStart}
               hideListed={prefs.hideListedInDiscover}
               onHideListedChange={(v) => setPref('hideListedInDiscover', v)}
+              movieEra={prefs.discoverMovieEra}
+              tvEra={prefs.discoverTvEra}
+              onMovieEraChange={(e) => setPref('discoverMovieEra', e)}
+              onTvEraChange={(e) => setPref('discoverTvEra', e)}
               onAdd={(entryData, metaData) => {
                 addEntry(entryData, metaData);
                 addToast(`Added to watchlist${metaData.status && metaData.status !== 'plan' ? ` as ${metaData.status}` : ''}`, 'success');

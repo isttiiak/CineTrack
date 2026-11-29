@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useLocalStorage } from './useLocalStorage';
+import type { Era } from '@/lib/discoverFeeds';
 
 /** Per-device display preferences (not synced — a phone and a laptop may want different layouts). */
 export interface Preferences {
@@ -11,6 +12,8 @@ export interface Preferences {
   myServices: string[];       // streaming platforms the user has (highlighted, used to pre-fill Platform)
   aiFeatures: boolean;        // show the AI buttons (Ask AI, Tonight, taste summary, read with AI)
   hideListedInDiscover: boolean;   // leave titles already in the list out of the Discover feeds
+  discoverMovieEra: Era;      // remembered era chip on Discover → Movies
+  discoverTvEra: Era;         // remembered era chip on Discover → TV Shows
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -22,6 +25,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   myServices: [],
   aiFeatures: true,
   hideListedInDiscover: false,
+  discoverMovieEra: 'recent',
+  discoverTvEra: 'recent',
 };
 
 export function usePreferences() {
