@@ -624,16 +624,14 @@ export default function App() {
                 >
                   <CheckSquare className="h-3.5 w-3.5" /> <span className={selectMode ? '' : 'hidden min-[420px]:inline'}>{selectMode ? 'Done' : 'Select'}</span>
                 </button>
-                {prefs.aiFeatures && (
-                  <button
-                    onClick={() => setTonightOpen(true)}
-                    aria-label="What should I watch tonight?" title="What should I watch tonight?"
-                    className="flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors hover:bg-[var(--bg-hover)]"
-                    style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
-                  >
-                    <Moon className="h-3.5 w-3.5" /> <span className="hidden min-[420px]:inline">Tonight</span>
-                  </button>
-                )}
+                <button
+                  onClick={() => setTonightOpen(true)}
+                  aria-label="What should I watch tonight?" title="What should I watch tonight?"
+                  className="flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors hover:bg-[var(--bg-hover)]"
+                  style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <Moon className="h-3.5 w-3.5" /> <span className="hidden min-[420px]:inline">Tonight</span>
+                </button>
                 <Button onClick={openAdd} size="sm" className="h-9 gap-1.5">
                   <Plus className="h-4 w-4" /> Add
                 </Button>
@@ -852,6 +850,9 @@ export default function App() {
         onClose={() => setTonightOpen(false)}
         state={state}
         signedIn={!!user}
+        aiEnabled={prefs.aiFeatures}
+        customLists={customListNames}
+        activeList={effectiveList}
         onOpenEntry={(id) => setDrawerId(id)}
         onSignIn={handleSignIn}
         onOpenAiSettings={openAiSettings}
