@@ -65,4 +65,26 @@ describe('handleRatingsRequest', () => {
     expect(res.status).toBe(200);
     expect(String((fetchMock.mock.calls[1] as unknown as [URL])[0])).toContain('omdbapi.com/?i=tt1375666');
   });
+
+  it('batches MDBList lookups on POST /api/ratings', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify([
+      { id: 278, imdb_id: 'tt0111161', ratings: [{ source: 'imdb', value: 9.3 }] },
+      { ids: { tmdb: 238 }, imdb_id: 'tt0068646', ratings: [{ source: 'imdb', value: 9.2 }] },
+    ])));
+    vi.stubGlobal('fetch', fetchMock);
+    const postReq = new Request('http://localhost/api/ratings', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'movie', ids: [278, 238, 278] }),
+    });
+    const res = await handleRatingsRequest(postReq, { mdblist: 'secret' });
+    expect(res.status).toBe(200);
+    const body = await res.json() as { items: Record<string, { imdb?: number }> };
+    expect(body.items['278']?.imdb).toBe(9.3);
+    expect(body.items['238']?.imdb).toBe(9.2);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(String(url)).toBe('https://api.mdblist.com/tmdb/movie?apikey=secret');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ ids: ['278', '238'] });
+  });
 });

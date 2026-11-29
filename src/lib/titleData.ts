@@ -76,7 +76,68 @@ const RATINGS_TTL = 7 * 24 * 3600 * 1000;
 const RATINGS_MAX = 600;
 const ratingsMemory = new Map<string, Promise<Ratings | null>>();
 let ratingsDisabled = false;   // set when the server has no ratings provider configured
+let batchDisabled = false;     // set when POST /api/ratings isn't supported (e.g. OMDb-only setup)
 let firstRatingsRequest: Promise<unknown> | null = null;
+
+interface BatchEntry { id: number; resolve: (r: Ratings | null) => void }
+const batchQueue: Record<TmdbKind, BatchEntry[]> = { movie: [], tv: [] };
+const batchTimers: Record<TmdbKind, ReturnType<typeof setTimeout> | null> = { movie: null, tv: null };
+
+async function fetchSingleRating(kind: TmdbKind, id: number): Promise<Ratings | null> {
+  if (firstRatingsRequest) await firstRatingsRequest.catch(() => {});
+  if (ratingsDisabled) return null;
+  const res = await fetch(`/api/ratings?${new URLSearchParams({ tmdb: String(id), type: kind })}`);
+  if (res.status === 503) { ratingsDisabled = true; return null; }
+  if (!res.ok) return null;
+  const r = await res.json() as Ratings;
+  writeRatingsCache(`${kind}/${id}`, r);
+  return r;
+}
+
+async function flushRatingsBatch(kind: TmdbKind) {
+  batchTimers[kind] = null;
+  const pending = batchQueue[kind].splice(0, 40);
+  if (pending.length === 0) return;
+  if (batchQueue[kind].length > 0) batchTimers[kind] = setTimeout(() => void flushRatingsBatch(kind), 60);
+
+  // Single lookup or non-MDBList setup: use the CDN-cached GET endpoint.
+  if (pending.length === 1 || batchDisabled) {
+    await Promise.all(pending.map(async (item) => {
+      try { item.resolve(await fetchSingleRating(kind, item.id)); }
+      catch { ratingsMemory.delete(`${kind}/${item.id}`); item.resolve(null); }
+    }));
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/ratings', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: kind, ids: pending.map((p) => p.id) }),
+    });
+    if (res.status === 503) {
+      batchDisabled = true;
+      await Promise.all(pending.map(async (item) => {
+        try { item.resolve(await fetchSingleRating(kind, item.id)); }
+        catch { ratingsMemory.delete(`${kind}/${item.id}`); item.resolve(null); }
+      }));
+      return;
+    }
+    if (!res.ok) {
+      pending.forEach((p) => { ratingsMemory.delete(`${kind}/${p.id}`); p.resolve(null); });
+      return;
+    }
+    const data = await res.json() as { items?: Record<string, Ratings> };
+    const items = data.items ?? {};
+    for (const p of pending) {
+      const r = items[String(p.id)] ?? null;
+      if (r) writeRatingsCache(`${kind}/${p.id}`, r);
+      p.resolve(r);
+    }
+  } catch {
+    pending.forEach((p) => { ratingsMemory.delete(`${kind}/${p.id}`); p.resolve(null); });
+  }
+}
 
 function readRatingsCache(): Record<string, { t: number; r: Ratings }> {
   try { return JSON.parse(localStorage.getItem(RATINGS_KEY) ?? '{}'); } catch { return {}; }
@@ -93,7 +154,7 @@ function writeRatingsCache(key: string, r: Ratings) {
   } catch { /* storage full or blocked: memory cache still works */ }
 }
 
-/** Ratings for one title, cached for a week on this device. Resolves null when unavailable. */
+/** Ratings for one title, cached for a week on this device. Concurrent requests micro-batch via POST /api/ratings. */
 export function getRatings(kind: TmdbKind, id: number): Promise<Ratings | null> {
   const key = `${kind}/${id}`;
   const cached = readRatingsCache()[key];
@@ -101,20 +162,11 @@ export function getRatings(kind: TmdbKind, id: number): Promise<Ratings | null> 
   if (ratingsDisabled) return Promise.resolve(null);
   let p = ratingsMemory.get(key);
   if (!p) {
-    const run = async (): Promise<Ratings | null> => {
-      // Until the first answer arrives, other requests wait: if the server has no ratings
-      // provider configured, that costs one 503 instead of one per card.
-      if (firstRatingsRequest) await firstRatingsRequest.catch(() => {});
-      if (ratingsDisabled) return null;
-      const res = await fetch(`/api/ratings?${new URLSearchParams({ tmdb: String(id), type: kind })}`);
-      if (res.status === 503) { ratingsDisabled = true; return null; }
-      if (!res.ok) return null;
-      const r = await res.json() as Ratings;
-      writeRatingsCache(key, r);
-      return r;
-    };
     const isFirst = !firstRatingsRequest;
-    p = run().catch(() => { ratingsMemory.delete(key); return null; });
+    p = new Promise<Ratings | null>((resolve) => {
+      batchQueue[kind].push({ id, resolve });
+      if (!batchTimers[kind]) batchTimers[kind] = setTimeout(() => void flushRatingsBatch(kind), 60);
+    });
     if (isFirst) firstRatingsRequest = p;
     ratingsMemory.set(key, p);
   }

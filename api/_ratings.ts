@@ -80,7 +80,52 @@ async function imdbIdFromTmdb(tmdbId: string, type: 'movie' | 'tv', tmdbKey: str
   return id && /^tt\d+$/.test(id) ? id : undefined;
 }
 
+const MAX_BATCH_IDS = 50;
+
+/**
+ * POST /api/ratings { type: 'movie' | 'tv', ids: number[] }
+ * Uses MDBList's batch endpoint so scrolling Discover cards costs a single MDBList request
+ * instead of one per card.
+ */
+async function handleBatchRatings(request: Request, keys: RatingsKeys): Promise<Response> {
+  if (!keys.mdblist) return json(503, { error: 'Batch ratings require MDBLIST_API_KEY' });
+  let body: unknown;
+  try { body = await request.json(); } catch { return json(400, { error: 'Invalid JSON body' }); }
+  const { type, ids } = (body && typeof body === 'object' ? body : {}) as { type?: unknown; ids?: unknown };
+  if (type !== 'movie' && type !== 'tv') return json(400, { error: 'Bad type' });
+  if (!Array.isArray(ids) || ids.length === 0) return json(400, { error: 'Pass non-empty ids array' });
+  const cleanIds = [...new Set(
+    ids.map((x) => (typeof x === 'number' ? x : typeof x === 'string' && /^\d{1,10}$/.test(x) ? Number(x) : NaN))
+      .filter((n) => Number.isInteger(n) && n > 0),
+  )].slice(0, MAX_BATCH_IDS);
+  if (cleanIds.length === 0) return json(400, { error: 'No valid TMDB ids' });
+
+  try {
+    const url = new URL(`https://api.mdblist.com/tmdb/${type === 'tv' ? 'show' : 'movie'}`);
+    url.searchParams.set('apikey', keys.mdblist);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({ ids: cleanIds.map(String) }),
+    });
+    if (!res.ok) return json(res.status === 429 ? 429 : 502, { error: 'Ratings unavailable' });
+    const raw = await res.json();
+    const list = Array.isArray(raw) ? raw : [];
+    const items: Record<string, Ratings> = {};
+    for (const row of list) {
+      if (!row || typeof row !== 'object') continue;
+      const r = row as { id?: unknown; ids?: { tmdb?: unknown }; imdb_id?: unknown; ratings?: unknown };
+      const tmdbId = typeof r.ids?.tmdb === 'number' ? r.ids.tmdb : typeof r.id === 'number' ? r.id : NaN;
+      if (Number.isInteger(tmdbId) && tmdbId > 0) items[String(tmdbId)] = fromMdblist(r);
+    }
+    return json(200, { items });
+  } catch {
+    return json(502, { error: 'Ratings provider unreachable' });
+  }
+}
+
 export async function handleRatingsRequest(request: Request, keys: RatingsKeys): Promise<Response> {
+  if (request.method === 'POST') return handleBatchRatings(request, keys);
   if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });
   if (!keys.mdblist && !keys.omdb) return json(503, { error: 'No ratings provider configured (set MDBLIST_API_KEY or OMDB_API_KEY)' });
 
