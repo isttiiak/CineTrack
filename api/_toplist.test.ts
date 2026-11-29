@@ -18,8 +18,8 @@ describe('listPath', () => {
 });
 
 describe('parseTopList', () => {
-  it('maps films in rank order', () => {
-    const items = parseTopList({ movies: [film(2), film(1)] });
+  it('maps films in rank order and normalizes MDBList 1000-step ranks to 1..N', () => {
+    const items = parseTopList({ movies: [film(2, { rank: 2000 }), film(1, { rank: 1000 })] });
     expect(items.map((i) => i.rank)).toEqual([1, 2]);
     expect(items[0]).toEqual({ rank: 1, tmdb: 1001, imdb: 'tt1000001', title: 'Film 1', year: 1991 });
   });
@@ -28,13 +28,13 @@ describe('parseTopList', () => {
     expect(parseTopList({ movies: [film(1, { ids: { tmdb: 278 } })] })[0].tmdb).toBe(278);
   });
 
-  it('drops rows without a valid IMDb id, repeats and non-films; falls back to position when rank is missing', () => {
+  it('drops rows without a valid IMDb id, repeats and non-films; puts unranked rows after ranked ones', () => {
     const items = parseTopList({ movies: [
-      film(1), film(1), film(2, { imdb_id: 'nope' }), film(3, { imdb_id: undefined }), film(4, { mediatype: 'show' }),
+      film(1, { rank: 1000 }), film(1, { rank: 1000 }), film(2, { imdb_id: 'nope' }), film(3, { imdb_id: undefined }), film(4, { mediatype: 'show' }),
       { title: 'No rank', imdb_id: 'tt9999999' },
     ] });
     expect(items.map((i) => i.imdb)).toEqual(['tt1000001', 'tt9999999']);
-    expect(items[1].rank).toBe(6);
+    expect(items.map((i) => i.rank)).toEqual([1, 2]);
   });
 
   it('survives junk and caps the length', () => {

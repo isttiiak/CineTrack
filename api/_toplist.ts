@@ -10,7 +10,7 @@
  * community-maintained mirror. If that list ever disappears, point the variable at another one.
  */
 
-export const DEFAULT_LIST = 'linaspuransen/top-250-movies';
+export const DEFAULT_LIST = 'snoak/imdb-top-250-movies';
 
 export interface TopListItem {
   rank: number;
@@ -46,22 +46,29 @@ export function parseTopList(data: unknown): TopListItem[] {
   const movies = (data as { movies?: unknown } | null)?.movies;
   if (!Array.isArray(movies)) return [];
   const seen = new Set<string>();
-  const out: TopListItem[] = [];
-  movies.forEach((raw, index) => {
+  const out: { order: number; item: Omit<TopListItem, 'rank'> }[] = [];
+  movies.forEach((raw) => {
     const m = (raw ?? {}) as { id?: unknown; ids?: { tmdb?: unknown }; rank?: unknown; imdb_id?: unknown; title?: unknown; release_year?: unknown; mediatype?: unknown };
     if (m.mediatype !== undefined && m.mediatype !== 'movie') return;
     const imdb = typeof m.imdb_id === 'string' && /^tt\d{5,10}$/.test(m.imdb_id) ? m.imdb_id : '';
     if (!imdb || seen.has(imdb)) return;
     seen.add(imdb);
     out.push({
-      rank: posInt(m.rank) ?? index + 1,
-      tmdb: posInt(m.ids?.tmdb) ?? posInt(m.id),
-      imdb,
-      title: typeof m.title === 'string' ? m.title.slice(0, 200) : '',
-      year: posInt(m.release_year),
+      // MDBList returns `rank` in steps of 1000 (1000, 2000, …). Sort by it (unranked last) and
+      // renumber 1..N so cards show #1, #2, … instead of #1000, #2000, …
+      order: posInt(m.rank) ?? Number.POSITIVE_INFINITY,
+      item: {
+        tmdb: posInt(m.ids?.tmdb) ?? posInt(m.id),
+        imdb,
+        title: typeof m.title === 'string' ? m.title.slice(0, 200) : '',
+        year: posInt(m.release_year),
+      },
     });
   });
-  return out.sort((a, b) => a.rank - b.rank).slice(0, MAX_ITEMS);
+  return out
+    .sort((a, b) => a.order - b.order)
+    .slice(0, MAX_ITEMS)
+    .map(({ item }, i) => ({ rank: i + 1, ...item }));
 }
 
 let memory: { at: number; path: string; items: TopListItem[] } | null = null;

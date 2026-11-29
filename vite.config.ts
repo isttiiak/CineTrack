@@ -157,8 +157,8 @@ export default defineConfig(({ mode }) => {
               },
             },
             {
-              // Title details / ratings: fresh when online, last known copy when offline or slow.
-              urlPattern: ({ url, sameOrigin }) => sameOrigin && (url.pathname === '/api/tmdb' || url.pathname === '/api/ratings'),
+              // Title details / ratings / Top 250: fresh when online, last known copy when offline or slow.
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && (url.pathname === '/api/tmdb' || url.pathname === '/api/ratings' || url.pathname === '/api/toplist'),
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'cinetrack-api',

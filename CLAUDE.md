@@ -190,8 +190,9 @@ Environment variables (`.env.example`): `VITE_FIREBASE_*` (public), `VITE_RECAPT
   Ctrl-F don't reach them. The For-you tab and the person/studio groups are short and stay as plain grids.
   Not used on purpose: TMDB's `region` param (no effect without a release type) and `air_date` (mixes in old long-running shows).
 - **Top 250** (Discover tab, `lib/topList.ts`, `api/_toplist.ts`): IMDb has no free API, so `/api/toplist` reads a public MDBList list
-  that mirrors the chart (`GET api.mdblist.com/lists/<user>/<slug>/items?mediatype=movie`; default `linaspuransen/top-250-movies`,
-  override with the server-only `TOPLIST_IMDB250`, validated as `user/slug`). One request returns the whole list; it is cached a day
+  that mirrors the chart (`GET api.mdblist.com/lists/<user>/<slug>/items?mediatype=movie`; default `snoak/imdb-top-250-movies`,
+  override with the server-only `TOPLIST_IMDB250`, validated as `user/slug`). MDBList returns `rank` in steps of 1000 (`1000`, `2000`, …),
+  so `parseTopList` sorts by it and renumbers `1..N`. One request returns the whole list; it is cached a day
   at the CDN and 6 h in memory, never cached on failure, and refused if fewer than 50 films come back (wrong list / outage). The
   client pages it 24 at a time (`topPage`), resolves each title through TMDB (`getDetails`) and **checks TMDB's `external_ids.imdb_id`
   against the list's IMDb id**, falling back to `find/{imdb_id}` when the list's TMDB id is missing, unknown or someone else's
@@ -259,7 +260,7 @@ Environment variables (`.env.example`): `VITE_FIREBASE_*` (public), `VITE_RECAPT
   rating, decades, countries, platforms, section completion.
 - PWA (`vite-plugin-pwa`, `public/manifest.json`): the service worker exists only in production builds, so test
   with `npm run build && npm run preview`, never `npm run dev`. It precaches the app shell and caches posters
-  (CacheFirst, opaque, 150 max), Google Fonts and `/api/tmdb` + `/api/ratings` (NetworkFirst) at runtime. The new
+  (CacheFirst, opaque, 150 max), Google Fonts and `/api/tmdb` + `/api/ratings` + `/api/toplist` (NetworkFirst) at runtime. The new
   worker activates immediately (`skipWaiting`); open tabs get a "Reload" nudge (`PwaStatus`) instead of a forced
   reload. A service worker's `fetch()` is governed by CSP `connect-src`, so any origin added to a runtime cache
   must also be in `connect-src` (not only `img-src`/`font-src`). App shortcuts use `/?tab=discover|upcoming`.
