@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { X, Calendar, Activity, Star, Film, Flame, Hourglass, Clock, Sparkles, Globe, MonitorPlay, Layers, Scale, Loader2, KeyRound } from 'lucide-react';
+import { X, Calendar, Activity, Star, Film, Flame, Hourglass, Clock, Sparkles, Globe, MonitorPlay, Layers, Scale, Loader2, KeyRound, Share2 } from 'lucide-react';
+import { ShareCardDialog } from './ShareCardDialog';
 import type { WatchlistState, UserProfile as UserProfileType } from '@/types';
 import { computeStats, fmtDuration, type Bar, type Period, type Stats } from '@/lib/stats';
 import { AI_MESSAGES, AiSearchError, aiMode, runAiTask, useAiVersion } from '@/lib/ai';
@@ -212,6 +213,7 @@ function TasteCard({ stats, state, signedIn, onOpenAiSettings }: { stats: Stats;
 
 export function ProfilePage({ state, user, aiEnabled, onOpenAiSettings, onClose }: Props) {
   const [period, setPeriod] = useState<Period>('all');
+  const [shareOpen, setShareOpen] = useState(false);
   const S = useMemo(() => computeStats(state, period), [state, period]);
   const periodLabel = period === 'all' ? 'all time' : period;
   const hasDates = S.years.length > 0;
@@ -237,6 +239,16 @@ export function ProfilePage({ state, user, aiEnabled, onOpenAiSettings, onClose 
               <option value="all">All time</option>
               {S.years.map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors hover:border-[var(--accent)] hover:text-[var(--accent-text)]"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)', background: 'var(--bg-surface)' }}
+              title="Download or share your CineTrack Wrapped / Taste Card PNG"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{period === 'all' ? 'Share card' : `Wrapped ${period}`}</span>
+            </button>
             <button onClick={onClose} className="rounded-xl p-2 transition-colors hover:bg-[var(--bg-hover)]" style={{ color: 'var(--text-muted)' }} aria-label="Close analytics">
               <X className="h-5 w-5" />
             </button>
@@ -385,6 +397,7 @@ export function ProfilePage({ state, user, aiEnabled, onOpenAiSettings, onClose 
             {S.watchedUndated} watched title{S.watchedUndated === 1 ? ' has' : 's have'} no watch date, so {S.watchedUndated === 1 ? "it isn't" : "they aren't"} in the monthly and daily charts.
           </p>
         )}
+        <ShareCardDialog open={shareOpen} onClose={() => setShareOpen(false)} stats={S} period={period} userName={user?.name} />
       </div>
     </motion.div>
   );
