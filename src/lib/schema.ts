@@ -1,6 +1,7 @@
 import type { MovieEntry, WatchMeta, WatchlistState, WatchStatus, WatchPlatform, MediaType } from '../types';
 import { LEGACY_PLATFORMS, PLATFORMS, SECTIONS } from './utils';
 import { isValidWatchDate } from './watchDate';
+import { formatLists, parseLists } from './customLists';
 
 /**
  * States produced by normalizeState that had old-format data converted (e.g. platform "Torrent" →
@@ -94,6 +95,8 @@ function normalizeMeta(id: string, raw: unknown, onMigrate: () => void): WatchMe
     meta.progressSeason = season;
     meta.progressEpisode = episode;
   }
+  const lists = formatLists(parseLists(r.lists));
+  if (lists) meta.lists = lists;
   return meta;
 }
 

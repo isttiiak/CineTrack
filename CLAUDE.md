@@ -85,7 +85,7 @@ vercel.json             Security headers incl. Content-Security-Policy
 MovieEntry  { id, title, year, type: 'Film'|'Series', section, country, genre, imdbRating,
               ratingSource?: 'imdb'|'tmdb', imdbUrl, posterUrl?, tmdbId?, isCustom }
 WatchMeta   { id, status: 'plan'|'watching'|'watched', personalRating?, notes?, watchedOn?,  // 'YYYY' | 'YYYY-MM' | 'YYYY-MM-DD'
-              watchPlatform?, watchLink?, duration?, progressSeason?, progressEpisode? }
+              watchPlatform?, watchLink?, duration?, progressSeason?, progressEpisode?, lists? } // lists: pipe-delimited personal list names
 WatchlistState { entries[], meta: Record<id, WatchMeta>, sectionOrder[], lastModified }
 ```
 
@@ -104,7 +104,7 @@ base) · `cinetrack_last_uid` · `cinetrack_prefs` display prefs · `cinetrack_t
 `cinetrack_view` · `cinetrack_ratings_v1` ratings cache (7 days) · `cinetrack_analytics` (`on`/`off`,
 the visitor's usage-statistics choice) · `cinetrack_region` (last `/api/region` answer) ·
 `cinetrack_banner_dismissed_until` · `cinetrack_signin_pending` (a redirect sign-in was started) · `cinetrack_ai_key` (the user's own Groq key) · `cinetrack_ai_model` ·
-`cinetrack_ai_cache` (7 days) · `cinetrack_wipe_pending` (transient, see below).
+`cinetrack_ai_cache` (7 days) · `cinetrack_empty_lists` (locally created empty personal lists before their first title) · `cinetrack_wipe_pending` (transient, see below).
 Everything CineTrack stores starts with `cinetrack_`; keep it that way, the erase function relies on it.
 
 ## Sync (read before touching useWatchlist / useFirestore / merge)

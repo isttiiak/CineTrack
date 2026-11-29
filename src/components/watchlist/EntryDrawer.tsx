@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X, ExternalLink, Pencil, Trash2, Link as LinkIcon, Calendar, MonitorPlay, Star, Minus, Plus, Tv, StickyNote, Check } from 'lucide-react';
+import { X, ExternalLink, Pencil, Trash2, Link as LinkIcon, Calendar, MonitorPlay, Star, Minus, Plus, Tv, StickyNote, Check, BookmarkCheck } from 'lucide-react';
 import type { MovieEntry, WatchMeta, WatchPlatform, WatchStatus } from '@/types';
+import { hasList } from '@/lib/customLists';
 import { getDetails, kindOf, platformOf, regularSeasons, resolveTmdbId, type TitleDetails } from '@/lib/titleData';
 import { episodesLeft, isCaughtUp, nextEpisode, prevEpisode, statusAfterProgress, type EpisodePos } from '@/lib/progress';
 import { formatWatchDate, precisionOf } from '@/lib/watchDate';
@@ -31,6 +32,9 @@ interface Props {
   /** Saves data looked up automatically (TMDB id, real IMDb rating/link). */
   onEnrich: (patch: Partial<MovieEntry>) => void;
   onProgress: (pos: EpisodePos | null, status: WatchStatus) => void;
+  customLists: string[];
+  onToggleList: (listName: string) => void;
+  onCreateList: () => void;
 }
 
 const STATUSES: WatchStatus[] = ['plan', 'watching', 'watched'];
@@ -173,7 +177,7 @@ function NotesEditor({ value, onSave, editingRef }: { value: string; onSave: (no
 
 function DrawerBody({
   entry, meta, editingRef, onStatusChange, onRatingChange, onWatchedOnChange, onNotesChange, onPlatformChange,
-  onEdit, onDelete, region, myServices, onEnrich, onProgress,
+  onEdit, onDelete, region, myServices, onEnrich, onProgress, customLists, onToggleList, onCreateList,
 }: Omit<Props, 'entry' | 'meta' | 'onClose'> & { entry: MovieEntry; meta: WatchMeta; editingRef: React.MutableRefObject<boolean> }) {
   const kind = kindOf(entry.type);
   const [tmdbId, setTmdbId] = useState<number | null>(entry.tmdbId ?? null);
@@ -512,6 +516,36 @@ function DrawerBody({
               <LinkIcon className="h-4 w-4" /> Open watch link
             </a>
           )}
+        </section>
+
+        <section className="mt-5">
+          <h3 className={sectionTitle} style={labelColor}><BookmarkCheck className="h-3 w-3" /> Personal lists</h3>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Personal lists">
+            {customLists.map((listName) => {
+              const active = hasList(meta, listName);
+              return (
+                <button
+                  key={listName} type="button" aria-pressed={active}
+                  onClick={() => onToggleList(listName)}
+                  className="flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
+                  style={active
+                    ? { color: 'var(--accent-text)', borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)' }
+                    : { color: 'var(--text-secondary)', borderColor: 'var(--border-subtle)' }}
+                >
+                  {active && <Check className="h-3 w-3" />}
+                  {listName}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={onCreateList}
+              className="flex items-center gap-1 rounded-full border border-dashed px-2.5 py-1 text-xs font-semibold transition-colors hover:border-[var(--accent)] hover:text-[var(--accent-text)]"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+            >
+              <Plus className="h-3 w-3" /> New list
+            </button>
+          </div>
         </section>
 
         <section className="mt-5">

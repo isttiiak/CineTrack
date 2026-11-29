@@ -152,8 +152,14 @@ it syncs once they can verify). Unenforce, then look at the *Invalid* numbers pe
 
 ### Ideas, in rough order of value
 
-- [ ] **Ask about this title.** An AI chat in the details drawer, grounded in the TMDB synopsis, cast and your own notes/rating
-      (so it can't invent plot details). Same two ways to be served as the other AI features (own key / shared allowance), one click per question.
+- [x] **Personal sub-watchlists** (e.g. "Vacation Watchlist", "Weekend Marathon"): group titles from your watchlist into named lists with progress bars, quick picker, drawer/bulk tagging, and `list:` search filter (synced via `WatchMeta.lists`).
+- [ ] **Franchise / collection completion tracker.** Detect TMDB collections (`belongs_to_collection` / `collection/{id}`) in your watchlist and show completion progress with 1-click add for missing entries.
+- [ ] **Year-in-review ("CineTrack Wrapped") & shareable taste card.** Client-side `<canvas>` PNG export of your yearly/all-time stats and Top 250 progress (zero backend, private by default).
+- [ ] **Time-budget "Quick Pick".** Zero-quota companion to AI *Tonight*: filter Plan-to-Watch titles by runtime budget and platform and roll a weighted random pick.
+- [ ] **Ask about this title.** Spoiler-free AI companion in the details drawer, grounded in the TMDB synopsis, cast and your own notes/rating (so it can't invent plot details). Same two ways to be served as the other AI features (own key / shared allowance), one click per question.
+- [ ] **Keyboard command palette (`⌘K`).** Fast launcher to jump to any title, switch tabs, run Tonight / Quick Pick, open Top 250, or export a backup.
+- [ ] **Discover & quota extras.** Remember `era` per Discover tab in `cinetrack_prefs`, plus MDBList ratings batching to reduce shared daily quota usage.
+- [ ] **Top 250 enhancements.** Personal Top 250 progress bar & status filter (All / Unwatched / In list / Watched), jump-to-rank & decade filters, Top 250 TV Shows toggle, automatic fallback MDBList lists, and curated chart switcher.
 - [ ] **"Why you'd like this" one-liners on For you.** Today each pick says "Because you liked X". A short AI sentence that ties the
       title to your taste stats (aggregate only, as the Taste summary does), generated on click or for the first few picks.
 - [ ] **Language filter.** The home page filters by *country*. Language (e.g. Bengali vs Hindi,
